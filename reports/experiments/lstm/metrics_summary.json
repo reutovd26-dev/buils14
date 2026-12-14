@@ -1,0 +1,15 @@
+{
+  "arch": "lstm",
+  "window": 30,
+  "epochs": 40,
+  "parameters": 55445,
+  "threshold": 0.5680564590218675,
+  "f1": 0.9517241379310345,
+  "precision": 0.9539170506912442,
+  "recall": 0.9495412844036697,
+  "roc_auc": 0.9980624012444728,
+  "pr_auc": 0.9907653656118255,
+  "detection_rate": 1.0,
+  "mean_delay_min": 1.2222222222222223,
+  "false_alarms": 1
+}

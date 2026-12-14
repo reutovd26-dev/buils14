@@ -1,0 +1,79 @@
+{
+  "static": 0.6340585312137224,
+  "days": 4.499305555555556,
+  "points": 6480,
+  "anomalies": 218,
+  "methods": [
+    {
+      "method": "static",
+      "title": "Статический",
+      "params": {
+        "threshold": 0.6340585312137224
+      },
+      "tp": 206,
+      "fp": 245,
+      "fn": 12,
+      "precision": 0.4567627494456763,
+      "recall": 0.944954128440367,
+      "f1": 0.6158445440956651,
+      "false_alarms_per_day": 54.45284766167618
+    },
+    {
+      "method": "rolling_stats",
+      "title": "Rolling Stats (μ+k·σ)",
+      "params": {
+        "method": "rolling_stats",
+        "window": 1440,
+        "k_sigma": 3.0,
+        "alpha": 0.05,
+        "quantile": 0.995,
+        "min_periods": 60
+      },
+      "tp": 129,
+      "fp": 107,
+      "fn": 89,
+      "precision": 0.5466101694915254,
+      "recall": 0.591743119266055,
+      "f1": 0.5682819383259912,
+      "false_alarms_per_day": 23.781447754283068
+    },
+    {
+      "method": "ewma",
+      "title": "EWMA",
+      "params": {
+        "method": "ewma",
+        "window": 1440,
+        "k_sigma": 3.0,
+        "alpha": 0.05,
+        "quantile": 0.995,
+        "min_periods": 60
+      },
+      "tp": 67,
+      "fp": 12,
+      "fn": 151,
+      "precision": 0.8481012658227848,
+      "recall": 0.3073394495412844,
+      "f1": 0.4511784511784512,
+      "false_alarms_per_day": 2.6670782528167924
+    },
+    {
+      "method": "rolling_quantile",
+      "title": "Rolling Quantile",
+      "params": {
+        "method": "rolling_quantile",
+        "window": 1440,
+        "k_sigma": 3.0,
+        "alpha": 0.05,
+        "quantile": 0.995,
+        "min_periods": 60
+      },
+      "tp": 70,
+      "fp": 9,
+      "fn": 148,
+      "precision": 0.8860759493670886,
+      "recall": 0.3211009174311927,
+      "f1": 0.47138047138047146,
+      "false_alarms_per_day": 2.0003086896125946
+    }
+  ]
+}

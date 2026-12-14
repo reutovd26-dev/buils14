@@ -1,0 +1,129 @@
+{
+  "strict": {
+    "tp": 207,
+    "fp": 258,
+    "fn": 11,
+    "tn": 6004,
+    "precision": 0.44516129032258067,
+    "recall": 0.9495412844036697,
+    "f1": 0.6061493411420206,
+    "accuracy": 0.9584876543209877,
+    "roc_auc": 0.9780084622845239,
+    "pr_auc": 0.5527163256088671,
+    "false_alarms_per_day": 57.34218243556104
+  },
+  "adjusted": {
+    "tp": 207,
+    "fp": 10,
+    "fn": 11,
+    "tn": 5982,
+    "precision": 0.9539170506912442,
+    "recall": 0.9495412844036697,
+    "f1": 0.9517241379310345,
+    "accuracy": 0.9966183574879227,
+    "roc_auc": 0.9980624012444728,
+    "pr_auc": 0.9907653656118255,
+    "points_evaluated": 6210,
+    "points_excluded": 270,
+    "false_alarms_per_day": 2.2225652106806604
+  },
+  "events": {
+    "total_events": 9,
+    "detected_events": 9,
+    "detection_rate": 1.0,
+    "mean_delay_min": 1.2222222222222223,
+    "max_delay_min": 2.0,
+    "false_alarm_episodes": 1,
+    "false_alarms_per_day": 0.22225652106806604
+  },
+  "baseline_isolation_forest": null,
+  "threshold_comparison": {
+    "static": 0.5680564590218675,
+    "days": 4.499305555555556,
+    "points": 6480,
+    "anomalies": 218,
+    "methods": [
+      {
+        "method": "static",
+        "title": "Статический",
+        "params": {
+          "threshold": 0.5680564590218675
+        },
+        "tp": 207,
+        "fp": 258,
+        "fn": 11,
+        "precision": 0.44516129032258067,
+        "recall": 0.9495412844036697,
+        "f1": 0.6061493411420206,
+        "false_alarms_per_day": 57.34218243556104
+      },
+      {
+        "method": "rolling_stats",
+        "title": "Rolling Stats (μ+k·σ)",
+        "params": {
+          "method": "rolling_stats",
+          "window": 1440,
+          "k_sigma": 3.0,
+          "alpha": 0.05,
+          "quantile": 0.995,
+          "min_periods": 60
+        },
+        "tp": 118,
+        "fp": 98,
+        "fn": 100,
+        "precision": 0.5462962962962963,
+        "recall": 0.5412844036697247,
+        "f1": 0.543778801843318,
+        "false_alarms_per_day": 21.781139064670473
+      },
+      {
+        "method": "ewma",
+        "title": "EWMA",
+        "params": {
+          "method": "ewma",
+          "window": 1440,
+          "k_sigma": 3.0,
+          "alpha": 0.05,
+          "quantile": 0.995,
+          "min_periods": 60
+        },
+        "tp": 62,
+        "fp": 23,
+        "fn": 156,
+        "precision": 0.7294117647058823,
+        "recall": 0.28440366972477066,
+        "f1": 0.40924092409240925,
+        "false_alarms_per_day": 5.111899984565519
+      },
+      {
+        "method": "rolling_quantile",
+        "title": "Rolling Quantile",
+        "params": {
+          "method": "rolling_quantile",
+          "window": 1440,
+          "k_sigma": 3.0,
+          "alpha": 0.05,
+          "quantile": 0.995,
+          "min_periods": 60
+        },
+        "tp": 75,
+        "fp": 18,
+        "fn": 143,
+        "precision": 0.8064516129032258,
+        "recall": 0.3440366972477064,
+        "f1": 0.4823151125401929,
+        "false_alarms_per_day": 4.000617379225189
+      }
+    ]
+  },
+  "test_period": [
+    "2026-12-02 12:00:00",
+    "2026-12-06 23:59:00"
+  ],
+  "threshold": 0.5680564590218675,
+  "model": {
+    "arch": "lstm",
+    "window": 30,
+    "latent_dim": 8
+  }
+}

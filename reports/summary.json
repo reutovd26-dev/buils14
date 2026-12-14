@@ -1,0 +1,27 @@
+{
+  "threshold": 0.6343005085014254,
+  "threshold_method": "auto",
+  "model_arch": "mlp",
+  "window": 30,
+  "latent_dim": 8,
+  "total_points": 30240,
+  "anomalies_true": 1408,
+  "anomalies_predicted": 2250,
+  "test_points": 6480,
+  "test_true": 218,
+  "test_predicted": 451,
+  "splits": {
+    "train": [
+      "2026-11-16T00:00:00",
+      "2026-11-27T23:59:00"
+    ],
+    "val": [
+      "2026-11-28T00:00:00",
+      "2026-12-02T11:59:00"
+    ],
+    "test": [
+      "2026-12-02T12:00:00",
+      "2026-12-06T23:59:00"
+    ]
+  }
+}

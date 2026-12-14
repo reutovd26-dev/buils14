@@ -1,0 +1,49 @@
+{
+  "window": 30,
+  "test_points": 6480,
+  "test_anomalies": 218,
+  "models": [
+    {
+      "model": "Автоэнкодер (MLP)",
+      "available": true,
+      "precision": 1.0,
+      "recall": 0.944954128440367,
+      "f1": 0.9716981132075472,
+      "roc_auc": 0.9969102534265871,
+      "pr_auc": 0.9833076829757222,
+      "strict_f1": 0.6158445440956651,
+      "threshold": null,
+      "detection_rate": 1.0,
+      "mean_delay_min": 1.3333333333333333,
+      "false_alarms": 0
+    },
+    {
+      "model": "Isolation Forest",
+      "available": true,
+      "precision": 0.7636363636363637,
+      "recall": 0.1926605504587156,
+      "f1": 0.30769230769230776,
+      "roc_auc": 0.7535367180179917,
+      "pr_auc": 0.2857677993380906,
+      "strict_f1": 0.2916666666666667,
+      "threshold": 0.5660992662925454,
+      "detection_rate": null,
+      "mean_delay_min": null,
+      "false_alarms": null
+    },
+    {
+      "model": "One-Class SVM",
+      "available": true,
+      "precision": 0.8653061224489796,
+      "recall": 0.9724770642201835,
+      "f1": 0.9157667386609072,
+      "roc_auc": 0.9982129861977609,
+      "pr_auc": 0.9853871461632914,
+      "strict_f1": 0.5897079276773297,
+      "threshold": 3.296213133474693,
+      "detection_rate": 1.0,
+      "mean_delay_min": 0.6666666666666666,
+      "false_alarms": 2
+    }
+  ]
+}

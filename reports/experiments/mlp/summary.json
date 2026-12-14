@@ -1,0 +1,155 @@
+{
+  "threshold": 0.6340585312137224,
+  "threshold_method": "auto",
+  "threshold_mode": "static",
+  "threshold_settings": {
+    "method": "static",
+    "window": 1440,
+    "k_sigma": 3.0,
+    "alpha": 0.05,
+    "quantile": 0.995,
+    "min_periods": 60
+  },
+  "threshold_summary": {
+    "min": 0.6340585312137224,
+    "max": 0.6340585312137224,
+    "mean": 0.634058531213722,
+    "median": 0.6340585312137224,
+    "last": 0.6340585312137224,
+    "points": 30240
+  },
+  "model_arch": "mlp",
+  "window": 30,
+  "latent_dim": 8,
+  "total_points": 30240,
+  "anomalies_true": 1408,
+  "anomalies_predicted": 2250,
+  "test_points": 6480,
+  "test_true": 218,
+  "test_predicted": 451,
+  "splits": {
+    "train": [
+      "2026-11-16T00:00:00",
+      "2026-11-27T23:59:00"
+    ],
+    "val": [
+      "2026-11-28T00:00:00",
+      "2026-12-02T11:59:00"
+    ],
+    "test": [
+      "2026-12-02T12:00:00",
+      "2026-12-06T23:59:00"
+    ]
+  },
+  "drift": {
+    "drift_detected": true,
+    "severity": "high",
+    "recommendation": "Выраженный дрейф: переобучите модель на свежих нормальных данных (retrain.py) и пересчитайте порог — текущая модель может давать много ложных срабатываний.",
+    "method": "PSI + two-sample Kolmogorov-Smirnov",
+    "context": "score",
+    "generated_at": "2026-12-14T00:38:36",
+    "window": {
+      "reference_points": 1440,
+      "current_points": 1440,
+      "min_points": 60
+    },
+    "thresholds": {
+      "psi": 0.2,
+      "ks_alpha": 0.05
+    },
+    "metrics": {
+      "psi": 1.055001,
+      "ks_statistic": 0.429167,
+      "ks_pvalue": 0.0,
+      "mean_reference": 0.455902,
+      "mean_current": 0.476486,
+      "mean_shift_pct": 4.51,
+      "std_reference": 0.540963,
+      "std_current": 0.863555,
+      "std_ratio": 1.5963
+    },
+    "features": [
+      {
+        "name": "request_rate_rps",
+        "psi": 6.709278,
+        "ks_statistic": 0.590278,
+        "ks_pvalue": 0.0,
+        "drifted": true
+      },
+      {
+        "name": "memory_mb",
+        "psi": 6.059479,
+        "ks_statistic": 0.596528,
+        "ks_pvalue": 0.0,
+        "drifted": true
+      },
+      {
+        "name": "cpu_percent",
+        "psi": 5.113346,
+        "ks_statistic": 0.571528,
+        "ks_pvalue": 0.0,
+        "drifted": true
+      },
+      {
+        "name": "thread_pool_busy_pct",
+        "psi": 3.933279,
+        "ks_statistic": 0.567361,
+        "ks_pvalue": 0.0,
+        "drifted": true
+      },
+      {
+        "name": "disk_io_mbs",
+        "psi": 3.812845,
+        "ks_statistic": 0.536111,
+        "ks_pvalue": 0.0,
+        "drifted": true
+      },
+      {
+        "name": "network_kb_s",
+        "psi": 3.183881,
+        "ks_statistic": 0.547917,
+        "ks_pvalue": 0.0,
+        "drifted": true
+      },
+      {
+        "name": "queue_size",
+        "psi": 1.361792,
+        "ks_statistic": 0.434722,
+        "ks_pvalue": 0.0,
+        "drifted": true
+      },
+      {
+        "name": "latency_p95_ms",
+        "psi": 1.252355,
+        "ks_statistic": 0.440278,
+        "ks_pvalue": 0.0,
+        "drifted": true
+      },
+      {
+        "name": "error_rate_pct",
+        "psi": 0.255424,
+        "ks_statistic": 0.206944,
+        "ks_pvalue": 0.0,
+        "drifted": true
+      },
+      {
+        "name": "gc_pause_ms",
+        "psi": 0.197756,
+        "ks_statistic": 0.192361,
+        "ks_pvalue": 0.0,
+        "drifted": true
+      }
+    ],
+    "notes": [
+      "Наибольший сдвиг по признакам: request_rate_rps, memory_mb, cpu_percent, thread_pool_busy_pct, disk_io_mbs"
+    ],
+    "reference_period": [
+      "2026-12-01 12:00:00",
+      "2026-12-02 11:59:00"
+    ],
+    "current_period": [
+      "2026-12-06 00:00:00",
+      "2026-12-06 23:59:00"
+    ]
+  }
+}

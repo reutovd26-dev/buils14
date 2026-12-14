@@ -1,0 +1,55 @@
+{
+  "generated_at": "2026-12-13T18:27:26",
+  "days": 1,
+  "model_path": "/tmp/pytest-of-root/pytest-11/test_run_retrain_keeps_model_w0/models/model.pt",
+  "sample": {
+    "days": 1,
+    "rows": 1440,
+    "anomaly_rows": 641,
+    "train_rows": 1152,
+    "holdout_rows": 288
+  },
+  "old_model": {
+    "f1": 0.2736842105263158,
+    "precision": 0.15853658536585366,
+    "recall": 1.0,
+    "threshold": 7.59230633918431,
+    "threshold_method": "best_f1",
+    "test_points": 274
+  },
+  "new_model": {
+    "f1": 0.2736842105263158,
+    "precision": 0.15853658536585366,
+    "recall": 1.0,
+    "threshold": 7.59230633918431,
+    "threshold_method": "best_f1",
+    "test_points": 274
+  },
+  "f1_old": 0.2736842105263158,
+  "f1_new": 0.2736842105263158,
+  "f1_gain": 0.0,
+  "min_f1_improvement": 0.01,
+  "improved": false,
+  "replaced": false,
+  "history": null,
+  "onnx_exported": false,
+  "loss_history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.9528427475974673,
+      "val_loss": 2.4728844165802
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.9496018029394604,
+      "val_loss": 2.4746339321136475
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.9462371979440961,
+      "val_loss": 2.474112033843994
+    }
+  ],
+  "best_val_loss": 2.4728844165802,
+  "epochs_trained": 3
+}

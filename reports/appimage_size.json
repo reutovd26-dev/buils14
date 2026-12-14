@@ -1,0 +1,7 @@
+{
+  "created_at": "2026-12-14T02:01:52",
+  "artifact": "dist/AnomalyDetector-x86_64.AppImage",
+  "size_mb": 60.5,
+  "limit_mb": 300.0,
+  "size_ok": true
+}

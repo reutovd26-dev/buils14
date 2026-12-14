@@ -1,0 +1,15 @@
+{
+  "arch": "mlp",
+  "window": 30,
+  "epochs": 40,
+  "parameters": 55118,
+  "threshold": 0.6340585312137224,
+  "f1": 0.9716981132075472,
+  "precision": 1.0,
+  "recall": 0.944954128440367,
+  "roc_auc": 0.9969133156134785,
+  "pr_auc": 0.9835881381093449,
+  "detection_rate": 1.0,
+  "mean_delay_min": 1.3333333333333333,
+  "false_alarms": 0
+}

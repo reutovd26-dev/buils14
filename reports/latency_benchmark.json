@@ -1,0 +1,36 @@
+{
+  "generated_at": "2026-12-14T01:57:02+00:00",
+  "window": 30,
+  "batch": 1,
+  "runs": 300,
+  "warmup": 30,
+  "threshold_ms": 100.0,
+  "environment": {
+    "python": "3.11.2",
+    "platform": "Linux-5.10.134-013.15.kangaroo.al8.x86_64-x86_64-with-glibc2.36",
+    "machine": "x86_64",
+    "cpu_count": 2,
+    "onnxruntime": "1.32.0",
+    "torch": "2.15.0+cpu",
+    "torch_threads": 1
+  },
+  "backends": {
+    "onnx": {
+      "backend": "onnx",
+      "arch": "mlp",
+      "model": "models/default/model.onnx",
+      "runs": 300,
+      "batch": 1,
+      "p50_ms": 0.0093,
+      "p95_ms": 0.0131,
+      "p99_ms": 0.0222,
+      "mean_ms": 0.0101,
+      "min_ms": 0.009,
+      "max_ms": 0.0442,
+      "windows_per_sec": 98837.6,
+      "threshold_ms": 100.0,
+      "passed": true
+    }
+  },
+  "status": "PASS"
+}

@@ -1,0 +1,27 @@
+{
+  "created_at": "2026-12-14T02:00:46",
+  "platform": "linux",
+  "python": "3.11.2",
+  "bundle": "dist/AnomalyDetector",
+  "size_mb": 187.1,
+  "limit_mb": 300.0,
+  "size_ok": true,
+  "torch_included": false,
+  "torch_files": [],
+  "smoke": {
+    "ok": true,
+    "url": "http://127.0.0.1:34243",
+    "health": {
+      "app": "anomaly-detector",
+      "data_loaded": true,
+      "full_cycle": false,
+      "labeled": true,
+      "mode": "light",
+      "model_available": true,
+      "source": "telemetry.csv",
+      "status": "ok",
+      "version": "1.0.0"
+    },
+    "index_ok": true
+  }
+}
