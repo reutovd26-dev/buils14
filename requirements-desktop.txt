@@ -1,0 +1,7 @@
+numpy>=1.26,<3
+pandas>=2.0,<4
+flask>=3.0,<4
+onnxruntime>=1.17,<2
+pywebview>=5.0,<7
+pystray>=0.19,<1
+pillow>=10,<12

@@ -1,0 +1,1578 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мониторинг аномалий телеметрии</title>
+<style>
+  :root{
+    --bg:#f1f5f9; --card:#ffffff; --ink:#0f172a; --muted:#64748b;
+    --line:#e2e8f0; --accent:#2563eb; --accent-soft:#eff6ff;
+    --danger:#dc2626; --warn:#f59e0b; --ok:#059669;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    font-size:14px; line-height:1.45;
+  }
+  .topbar{
+    background:linear-gradient(120deg,#0f172a 0%,#1e3a8a 60%,#2563eb 100%);
+    color:#fff; padding:22px 28px; display:flex; align-items:center;
+    justify-content:space-between; gap:20px; flex-wrap:wrap;
+    box-shadow:0 6px 20px rgba(15,23,42,.15);
+  }
+  .brand{display:flex; align-items:center; gap:14px}
+  .logo{
+    width:44px;height:44px;border-radius:12px;display:grid;place-items:center;
+    background:rgba(255,255,255,.14); font-size:20px; border:1px solid rgba(255,255,255,.25);
+  }
+  .brand h1{margin:0; font-size:19px; font-weight:650; letter-spacing:.2px}
+  .brand p{margin:2px 0 0; color:#c7d2fe; font-size:12.5px}
+  .badge{
+    background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.22);
+    padding:8px 14px; border-radius:999px; font-size:12.5px; color:#e0e7ff;
+  }
+  main{max-width:1240px; margin:26px auto 60px; padding:0 20px}
+  .kpis{display:grid; grid-template-columns:repeat(5,1fr); gap:14px; margin-bottom:18px}
+  @media(max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}}
+  .card{
+    background:var(--card); border:1px solid var(--line); border-radius:14px;
+    padding:18px 20px; box-shadow:0 1px 2px rgba(15,23,42,.04),0 8px 24px rgba(15,23,42,.04);
+  }
+  .kpi{padding:14px 16px}
+  .kpi-label{display:block; color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.5px}
+  .kpi-value{display:block; font-size:24px; font-weight:700; margin-top:4px; font-variant-numeric:tabular-nums}
+  .kpi-sub{display:block; color:var(--muted); font-size:11.5px; margin-top:2px}
+  .kpi-value.good{color:var(--ok)} .kpi-value.mid{color:var(--warn)} .kpi-value.bad{color:var(--danger)}
+  section.card{margin-bottom:18px}
+  h2{font-size:15px; margin:0 0 12px; font-weight:650}
+  .muted{color:var(--muted); font-weight:400; font-size:12.5px}
+  .toolbar{display:flex; gap:18px; align-items:end; flex-wrap:wrap; margin-bottom:10px}
+  .toolbar label{display:flex; flex-direction:column; gap:5px; font-size:12px; color:var(--muted)}
+  select{
+    appearance:none; padding:8px 32px 8px 12px; border:1px solid var(--line); border-radius:9px;
+    background:#fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1l5 5 5-5' stroke='%2364748b' stroke-width='1.6' fill='none'/></svg>") no-repeat right 11px center;
+    font-size:13px; color:var(--ink); min-width:180px; cursor:pointer;
+  }
+  select:focus{outline:2px solid #bfdbfe; border-color:#93c5fd}
+  .hint{margin-left:auto; color:var(--muted); font-size:12px}
+  .btn{
+    display:inline-block; padding:8px 14px; border:1px solid var(--line); border-radius:9px;
+    background:#fff; color:var(--ink); font-size:13px; cursor:pointer; text-decoration:none;
+    font-family:inherit; transition:background .15s,border-color .15s;
+  }
+  .btn:hover{background:var(--accent-soft); border-color:#bfdbfe}
+  .btn.primary{background:var(--accent); border-color:var(--accent); color:#fff}
+  .btn.primary:hover{background:#1d4ed8}
+  .btn:disabled{opacity:.55; cursor:default}
+  input[type=number]{
+    padding:8px 12px; border:1px solid var(--line); border-radius:9px; font-size:13px;
+    color:var(--ink); width:150px; font-family:inherit; font-variant-numeric:tabular-nums;
+  }
+  input[type=number]:focus{outline:2px solid #bfdbfe; border-color:#93c5fd}
+  #dataStatus{font-size:12.5px}
+  #dataStatus.error{color:var(--danger)}
+  #dataStatus.ok{color:var(--ok)}
+  .chart-wrap{width:100%; overflow:hidden}
+  svg.chart{width:100%; height:auto; display:block}
+  .legend{display:flex; gap:18px; flex-wrap:wrap; margin-top:8px; color:var(--muted); font-size:12px; align-items:center}
+  .legend span{display:inline-flex; align-items:center; gap:7px}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);display:inline-block}
+  .band{width:14px;height:10px;border-radius:2px;display:inline-block}
+  .band.true{background:rgba(245,158,11,.28); border:1px solid rgba(245,158,11,.55)}
+  .band.pred{background:rgba(220,38,38,.22); border:1px solid rgba(220,38,38,.5)}
+  table{width:100%; border-collapse:collapse; font-size:13px}
+  th,td{text-align:left; padding:9px 10px; border-bottom:1px solid var(--line)}
+  th{color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.4px}
+  tbody tr:hover{background:#f8fafc}
+  td.num{font-variant-numeric:tabular-nums}
+  .tag{display:inline-block; padding:3px 9px; border-radius:999px; font-size:11.5px; background:#fee2e2; color:#991b1b}
+  .tag.soft{background:#eff6ff; color:#1d4ed8}
+  .empty{padding:26px; text-align:center; color:var(--muted)}
+  .sources{display:grid; grid-template-columns:1.2fr 1fr; gap:18px}
+  @media(max-width:900px){.sources{grid-template-columns:1fr}}
+  .source{border:1px solid var(--line); border-radius:12px; padding:14px 16px; background:#fbfdff}
+  .source h3{margin:0 0 10px; font-size:13.5px; font-weight:650}
+  .source .toolbar{gap:10px; margin-bottom:10px}
+  .source input[type=text]{
+    padding:8px 12px; border:1px solid var(--line); border-radius:9px;
+    font-size:13px; width:230px; font-family:inherit; color:var(--ink);
+  }
+  .source-line{margin:0 0 7px; font-size:12.5px; color:var(--muted)}
+  .source-line code{background:#eef2ff; padding:2px 6px; border-radius:6px; color:#1e3a8a}
+  .source-status{margin-top:9px; margin-left:0}
+  .drift-row{display:flex; gap:14px; align-items:center; flex-wrap:wrap}
+  .drift-badge{
+    display:inline-block; padding:5px 12px; border-radius:999px; font-size:12.5px;
+    font-weight:600; background:#e2e8f0; color:#334155;
+  }
+  .drift-badge.none{background:#dcfce7; color:#166534}
+  .drift-badge.low{background:#fef9c3; color:#854d0e}
+  .drift-badge.medium{background:#ffedd5; color:#9a3412}
+  .drift-badge.high{background:#fee2e2; color:#991b1b}
+  .drift-badge.unknown{background:#e2e8f0; color:#334155}
+  .drift-reco{margin:10px 0 0; color:var(--muted); font-size:12.5px}
+  .retrain-controls{display:flex; gap:14px; align-items:end; flex-wrap:wrap; margin-bottom:10px}
+  .retrain-controls label{display:flex; flex-direction:column; gap:5px; font-size:12px; color:var(--muted)}
+  .retrain-progress{height:10px; background:#e2e8f0; border-radius:999px; overflow:hidden; margin:6px 0 10px}
+  .retrain-progress-fill{height:100%; width:0; background:var(--accent); transition:width .3s ease}
+  #lossChart{width:100%; height:auto; display:block}
+  .switch{display:inline-flex; align-items:center; gap:8px; font-size:12.5px; color:var(--muted); cursor:pointer}
+  .switch input{width:16px; height:16px; accent-color:var(--accent); cursor:pointer}
+  .history-table{margin-top:6px}
+  .history-table td{font-size:12.5px}
+  .history-table .f1-up{color:var(--ok); font-weight:600}
+  .history-table .f1-flat{color:var(--muted)}
+  .retrain-log{
+    max-height:180px; overflow:auto; background:#0f172a; color:#cbd5e1; font-size:11.5px;
+    padding:10px 12px; border-radius:10px; white-space:pre-wrap; margin:10px 0 0;
+  }
+  .alert-controls{display:flex; gap:14px; align-items:end; flex-wrap:wrap; margin-bottom:10px}
+  .alert-controls label{display:flex; flex-direction:column; gap:5px; font-size:12px; color:var(--muted)}
+  .alert-channels{display:flex; gap:8px; flex-wrap:wrap; margin:4px 0 12px}
+  .alert-chip{
+    display:inline-flex; align-items:center; gap:6px; padding:5px 11px; border-radius:999px;
+    background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-size:12px; font-weight:600;
+  }
+  .alert-chip.off{background:#f8fafc; color:#94a3b8; border-color:var(--line); font-weight:400}
+  .alert-routes-label{display:flex; flex-direction:column; gap:5px; font-size:12px; color:var(--muted)}
+  .alert-routes-label textarea{
+    width:100%; min-height:92px; padding:10px 12px; border:1px solid var(--line);
+    border-radius:9px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px; color:var(--ink); resize:vertical; background:#fbfdff;
+  }
+  .alert-routes-label textarea:focus{outline:2px solid #bfdbfe; border-color:#93c5fd}
+  .status-pill{display:inline-block; padding:3px 9px; border-radius:999px; font-size:11.5px; font-weight:600}
+  .status-pill.sent{background:#dcfce7; color:#166534}
+  .status-pill.suppressed{background:#fef9c3; color:#854d0e}
+  .status-pill.no_channels,.status-pill.no_route{background:#e2e8f0; color:#334155}
+  .status-pill.partial{background:#ffedd5; color:#9a3412}
+  .status-pill.error{background:#fee2e2; color:#991b1b}
+  .modal-overlay{position:fixed; inset:0; background:rgba(15,23,42,.55); display:none; justify-content:center; align-items:flex-start; padding:28px 16px; z-index:60; overflow-y:auto}
+  .modal-overlay.open{display:flex}
+  .modal{background:#fff; border-radius:14px; max-width:1000px; width:100%; padding:20px 24px 24px; box-shadow:0 24px 70px rgba(15,23,42,.4)}
+  .modal h3{margin:18px 0 8px; font-size:14.5px}
+  .modal-head{display:flex; justify-content:space-between; align-items:flex-start; gap:12px}
+  .modal-head h2{margin:0}
+  .cf-table{width:100%; border-collapse:collapse; font-size:12.5px; margin-top:6px}
+  .cf-table th,.cf-table td{padding:5px 8px; border-bottom:1px solid var(--line); text-align:left}
+  .cf-table td.num{text-align:right; font-variant-numeric:tabular-nums}
+  .btn.mini{padding:3px 10px; font-size:11.5px}
+  .heatmap-cell{stroke:#fff; stroke-width:.5}
+  .card-flash{outline:2px solid #2563eb; outline-offset:2px}
+  .fallback-banner{display:none; align-items:center; justify-content:space-between; gap:12px;
+    margin:12px 0 0; padding:10px 16px; border:1px solid #f59e0b; border-radius:10px;
+    background:#fffbeb; color:#92400e; font-size:13px}
+  .fallback-banner.show{display:flex}
+  footer{max-width:1240px;margin:0 auto 40px;padding:0 20px;color:var(--muted);font-size:12px}
+  @media(max-width:700px){ .topbar{padding:18px} .kpi-value{font-size:20px} }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">◈</div>
+    <div>
+      <h1>Обнаружение аномалий в телеметрии</h1>
+      <p id="subtitle">Загрузка данных…</p>
+    </div>
+  </div>
+  <div class="badge" id="modeBadge" style="display:none"></div>
+  <div class="badge" id="modelBadge">модель: —</div>
+</header>
+
+<div class="fallback-banner" id="fallbackBanner" role="alert">
+  <span>⚠ Оконный режим недоступен (<span id="fallbackReason"></span>).
+    Дашборд открыт в браузере — функциональность идентична нативному окну.</span>
+  <button class="btn mini" id="fallbackClose" title="Скрыть уведомление">✕</button>
+</div>
+
+<main>
+  <section class="kpis">
+    <div class="card kpi">
+      <span class="kpi-label">F1-мера</span>
+      <span class="kpi-value" id="kpiF1">—</span>
+      <span class="kpi-sub" id="kpiF1Sub">на тестовой выборке</span>
+    </div>
+    <div class="card kpi">
+      <span class="kpi-label">Precision</span>
+      <span class="kpi-value" id="kpiPrecision">—</span>
+      <span class="kpi-sub" id="kpiPrecisionSub">доля верных срабатываний</span>
+    </div>
+    <div class="card kpi">
+      <span class="kpi-label">Recall</span>
+      <span class="kpi-value" id="kpiRecall">—</span>
+      <span class="kpi-sub" id="kpiRecallSub">доля найденных аномалий</span>
+    </div>
+    <div class="card kpi">
+      <span class="kpi-label">События</span>
+      <span class="kpi-value" id="kpiEvents">—</span>
+      <span class="kpi-sub" id="kpiEventsSub">обнаружено</span>
+    </div>
+    <div class="card kpi">
+      <span class="kpi-label">Ложные срабатывания</span>
+      <span class="kpi-value" id="kpiFP">—</span>
+      <span class="kpi-sub">точек вне аномалий</span>
+    </div>
+  </section>
+
+  <section class="card" id="thresholdCard">
+    <div class="toolbar" style="margin-bottom:0">
+      <input type="file" id="fileInput" accept=".csv" hidden>
+      <button class="btn primary" id="loadBtn">Загрузить CSV…</button>
+      <label>Сервис
+        <select id="serviceSelect" title="Фильтрация всех графиков и KPI по сервису">
+          <option value="all">Все сервисы</option>
+        </select>
+      </label>
+      <label>Порог аномальности
+        <input type="number" id="thresholdInput" step="any" min="0" placeholder="авто">
+      </label>
+      <button class="btn" id="thresholdBtn">Применить порог</button>
+      <a class="btn" id="exportBtn" href="/api/export">Скачать результаты CSV</a>
+      <span class="hint" id="dataStatus"></span>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="toolbar">
+      <label>Метрика телеметрии
+        <select id="metricSelect">
+          {% for m in metrics %}
+          <option value="{{ m.key }}">{{ m.label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Период
+        <select id="rangeSelect">
+          <option value="all">Весь период</option>
+          <option value="72h">Последние 72 часа</option>
+          <option value="24h">Последние 24 часа</option>
+        </select>
+      </label>
+      <span class="hint" id="periodHint"></span>
+    </div>
+    <div class="chart-wrap">
+      <svg id="metricChart" class="chart" viewBox="0 0 1000 300" role="img" aria-label="График метрики"></svg>
+    </div>
+    <div class="legend">
+      <span><i class="dot"></i>Значение метрики</span>
+      <span><i class="band true"></i>Истинная аномалия</span>
+      <span><i class="band pred"></i>Обнаруженная аномалия</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Оценка аномальности <span class="muted">· ошибка реконструкции автоэнкодера</span></h2>
+    <div class="chart-wrap">
+      <svg id="scoreChart" class="chart" viewBox="0 0 1000 220" role="img" aria-label="Оценка аномальности"></svg>
+    </div>
+    <div class="legend">
+      <span><i class="dot"></i>Оценка (MSE)</span>
+      <span><i class="band pred"></i>Обнаруженная аномалия</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Обнаруженные события <span class="muted" id="eventsCount"></span></h2>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr>
+            <th>Начало</th><th>Длительность</th><th>Макс. оценка</th><th>Тип аномалии</th><th>Признаки</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="eventsBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" id="alertsCard">
+    <h2>Алерты <span class="muted">· доставка уведомлений и журнал</span></h2>
+    <div class="alert-controls">
+      <label class="switch" style="flex-direction:row; align-items:center;" title="Мастер-выключатель алертинга">
+        <input type="checkbox" id="alertsEnabled"> алертинг включён
+      </label>
+      <label>Cooldown, мин
+        <input type="number" id="alertCooldown" min="0" max="1440" step="1" value="15">
+      </label>
+      <button class="btn primary" id="alertsSave">Сохранить</button>
+      <button class="btn" id="alertsTest">Тестовый алерт</button>
+      <span class="hint" id="alertsStatus">загрузка…</span>
+    </div>
+    <div class="alert-channels" id="alertChannels"></div>
+    <label class="alert-routes-label">Правила маршрутизации, JSON-массив
+      <textarea id="alertRoutes" spellcheck="false" placeholder='[{"services": ["checkout"], "anomaly_types": [], "channels": ["telegram"]}]'>[]</textarea>
+    </label>
+    <p class="hint" style="margin:8px 0 16px;">
+      Пустой массив — все алерты во все каналы. Секреты каналов задаются переменными
+      окружения <code>TZ_ALERT_*</code> (Telegram, SMTP, Webhook) и не хранятся в репозитории.
+    </p>
+    <h3 style="font-size:13px; margin:0 0 4px;">Журнал уведомлений <span class="muted" id="alertLogCount"></span></h3>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr><th>Время</th><th>Сервис</th><th>Тип</th><th>Score</th><th>Каналы</th><th>Статус</th></tr>
+        </thead>
+        <tbody id="alertLogBody">
+          <tr><td colspan="6" class="empty">Журнал пуст</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="toolbar" style="margin:10px 0 0;">
+      <button class="btn" id="alertsClear">Очистить журнал</button>
+    </div>
+  </section>
+
+  <section class="card" id="driftCard">
+    <h2>Дрейф данных <span class="muted">· PSI + критерий Колмогорова–Смирнова</span></h2>
+    <div class="drift-row">
+      <span class="drift-badge unknown" id="driftBadge">—</span>
+      <span class="hint" id="driftMetrics"></span>
+    </div>
+    <p class="drift-reco" id="driftReco"></p>
+  </section>
+
+  <section class="card" id="retrainCard">
+    <h2>Автоматическое переобучение <span class="muted">· при дрейфе данных</span></h2>
+    <div class="retrain-controls">
+      <label>Дней для обучения
+        <input type="number" id="retrainDays" value="7" min="1" max="365" step="1">
+      </label>
+      <button class="btn primary" id="retrainBtn">Переобучить модель</button>
+      <label class="switch" title="Запускать переобучение автоматически при обнаружении дрейфа">
+        <input type="checkbox" id="autoRetrain"> авто при дрейфе
+      </label>
+      <span class="hint" id="retrainStatus">модель не переобучалась</span>
+    </div>
+    <div class="retrain-progress"><div class="retrain-progress-fill" id="retrainProgress"></div></div>
+    <p class="hint" id="retrainMessage"></p>
+    <div class="chart-wrap"><canvas id="lossChart" width="1000" height="220"></canvas></div>
+    <div class="legend">
+      <span><i class="dot" style="background:#2563eb"></i>train loss</span>
+      <span><i class="dot" style="background:#f59e0b"></i>val loss</span>
+    </div>
+    <pre class="retrain-log" id="retrainLog"></pre>
+    <h3 style="font-size:13px; margin:16px 0 4px;">История версий модели</h3>
+    <table class="history-table">
+      <thead>
+        <tr><th>Версия</th><th>F1 старая</th><th>F1 новая</th><th>Прирост</th><th>Заменена</th></tr>
+      </thead>
+      <tbody id="historyBody">
+        <tr><td colspan="5" class="empty">История пуста</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card" id="fullcycleCard" style="display:none">
+    <h2>Полный цикл <span class="muted">· генерация → обучение → ONNX → обнаружение → отчёт</span></h2>
+    <div class="retrain-controls">
+      <label>Дней
+        <input type="number" id="fcDays" value="7" min="1" max="60" step="1">
+      </label>
+      <label>Эпох
+        <input type="number" id="fcEpochs" value="30" min="1" max="300" step="1">
+      </label>
+      <label>Архитектура
+        <select id="fcArch"><option value="mlp">MLP</option><option value="lstm">LSTM</option></select>
+      </label>
+      <button class="btn primary" id="fullcycleBtn">Запустить полный цикл</button>
+      <span class="hint" id="fullcycleStatus"></span>
+    </div>
+    <div class="retrain-progress"><div class="retrain-progress-fill" id="fullcycleProgress" style="width:0%"></div></div>
+    <p class="hint" id="fullcycleMessage"></p>
+    <pre class="retrain-log" id="fullcycleLog"></pre>
+  </section>
+
+  <section class="card" id="sourcesCard">
+    <h2>Источники данных <span class="muted">· Prometheus / OpenTelemetry</span></h2>
+    <div class="sources">
+      <div class="source">
+        <h3>Prometheus</h3>
+        <div class="toolbar">
+          <label>URL
+            <input type="text" id="promUrl" value="{{ prometheus_url }}" spellcheck="false">
+          </label>
+          <label>Период
+            <select id="promRange">
+              <option value="-1h">последний час</option>
+              <option value="-6h">6 часов</option>
+              <option value="-24h" selected>24 часа</option>
+              <option value="-7d">7 дней</option>
+            </select>
+          </label>
+        </div>
+        <div class="toolbar">
+          <button class="btn" id="promTest">Проверить подключение</button>
+          <button class="btn primary" id="promLoad">Загрузить в дашборд</button>
+        </div>
+        <div class="hint source-status" id="promStatus">подключение не проверялось</div>
+      </div>
+      <div class="source">
+        <h3>OpenTelemetry (OTLP/HTTP JSON)</h3>
+        <p class="source-line">Endpoint: <code>{{ otlp_endpoint }}</code></p>
+        <p class="source-line">Принято точек: <b id="otlpPoints">0</b> · батчей: <b id="otlpBatches">0</b></p>
+        <p class="source-line" id="otlpStats">данные ещё не поступали</p>
+        <button class="btn primary" id="otlpApply">Применить собранные точки</button>
+        <div class="hint source-status" id="otlpStatus"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="modal-overlay" id="explainOverlay" role="dialog" aria-modal="true" aria-label="Объяснение аномалии">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <h2>Объяснение аномалии</h2>
+        <div class="hint" id="explainMeta"></div>
+      </div>
+      <button class="btn" id="explainClose">Закрыть ✕</button>
+    </div>
+    <div id="explainBody" style="visibility:hidden">
+      <h3>Вклад признаков во времени <span class="muted">· |x − реконструкция| в стандартизованных единицах</span></h3>
+      <div style="overflow-x:auto"><svg id="explainHeatmap" class="chart" viewBox="0 0 940 360" role="img" aria-label="Heatmap вкладов признаков"></svg></div>
+      <h3>Counterfactual <span class="muted">· замена признаков типичными значениями снижает ошибку</span></h3>
+      <div id="explainCf"></div>
+      <h3>Оригинал vs реконструкция</h3>
+      <label>Признак <select id="explainFeature"></select></label>
+      <div class="chart-wrap"><svg id="explainCompare" class="chart" viewBox="0 0 940 260" role="img" aria-label="Оригинал и реконструкция"></svg></div>
+      <div class="legend">
+        <span><i class="dot" style="background:#0f766e"></i>Оригинал</span>
+        <span><i class="dot" style="background:#ea580c"></i>Реконструкция</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  Дашборд работает локально. Источник данных: CSV с телеметрией или результатами обнаружения; загруженный файл анализируется моделью автоматически.
+</footer>
+
+<script>
+const API = {
+  summary: '/api/summary',
+  series: (metric, range) => `/api/series?metric=${encodeURIComponent(metric)}&range=${range}`,
+  anomalies: '/api/anomalies'
+};
+
+const state = { metric: 'cpu_percent', range: 'all', threshold: null, service: 'all' };
+
+// F-MSV-04: глобальный фильтр по сервису — добавляется ко всем запросам данных.
+function withService(url) {
+  if (!state.service || state.service === 'all') return url;
+  const sep = url.includes('?') ? '&' : '?';
+  return url + sep + 'service=' + encodeURIComponent(state.service);
+}
+
+const FEATURE_LABELS = {{ feature_labels | tojson }};
+
+const TYPE_LABELS = {
+  latency_spike: 'Скачок задержки',
+  cpu_spike: 'Пик CPU',
+  error_burst: 'Всплеск ошибок',
+  queue_backlog: 'Затор очереди',
+  traffic_drop: 'Падение трафика',
+  memory_leak: 'Утечка памяти',
+  disk_saturation: 'Насыщение диска'
+};
+
+const SVGNS = 'http://www.w3.org/2000/svg';
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+}
+
+function el(name, attrs) {
+  const node = document.createElementNS(SVGNS, name);
+  for (const key in attrs) node.setAttribute(key, attrs[key]);
+  return node;
+}
+
+function fmtNum(value) {
+  if (value === null || value === undefined || Number.isNaN(value)) return '—';
+  const abs = Math.abs(value);
+  if (abs >= 1000) return value.toFixed(0);
+  if (abs >= 10) return value.toFixed(1);
+  if (abs >= 1) return value.toFixed(2);
+  if (abs === 0) return '0';
+  return value.toPrecision(2);
+}
+
+function fmtFeatures(value) {
+  if (!value) return '<span class="muted">—</span>';
+  return value.split(';').filter(Boolean)
+    .map(name => `<span class="tag soft">${esc(FEATURE_LABELS[name] || name)}</span>`)
+    .join(' ');
+}
+
+function fmtTime(iso, withDate) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  const pad = n => String(n).padStart(2, '0');
+  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return withDate ? `${pad(d.getDate())}.${pad(d.getMonth() + 1)} ${time}` : time;
+}
+
+function ranges(points, key) {
+  const out = [];
+  let start = null;
+  points.forEach((p, i) => {
+    if (p[key]) { if (start === null) start = i; }
+    else if (start !== null) { out.push([start, i - 1]); start = null; }
+  });
+  if (start !== null) out.push([start, points.length - 1]);
+  return out;
+}
+
+function drawChart(svg, points, opts) {
+  svg.innerHTML = '';
+  if (!points.length) {
+    svg.appendChild(el('text', {x: 500, y: 150, 'text-anchor': 'middle', fill: '#94a3b8', 'font-size': 14}))
+      .textContent = 'Нет данных за выбранный период';
+    return;
+  }
+  const W = 1000, H = opts.height;
+  const key = opts.valueKey || 'v';
+  const m = {l: 62, r: 18, t: 14, b: 32};
+  const xs = points.map(p => new Date(p.t).getTime());
+  const xmin = Math.min(...xs), xmax = Math.max(...xs);
+  const values = points.map(p => p[key]).filter(v => v !== null && Number.isFinite(v));
+  if (!values.length) return;
+  let ymin = Math.min(...values), ymax = Math.max(...values);
+  if (ymin === ymax) { ymin -= 1; ymax += 1; }
+  const padY = (ymax - ymin) * 0.10;
+  ymin -= padY; ymax += padY;
+
+  const x = t => m.l + (t - xmin) / (xmax - xmin || 1) * (W - m.l - m.r);
+  const y = v => H - m.b - (v - ymin) / (ymax - ymin || 1) * (H - m.t - m.b);
+
+  // Фоновые полосы аномалий
+  const bandGroups = [
+    {key: 'y', fill: 'rgba(245,158,11,0.16)'},
+    {key: 'p', fill: 'rgba(220,38,38,0.16)'}
+  ];
+  bandGroups.forEach(group => {
+    ranges(points, group.key).forEach(([s, e]) => {
+      const x1 = x(new Date(points[s].t).getTime());
+      const x2 = x(new Date(points[e].t).getTime());
+      svg.appendChild(el('rect', {
+        x: x1, y: m.t, width: Math.max(x2 - x1, 1), height: H - m.t - m.b,
+        fill: group.fill
+      }));
+    });
+  });
+
+  // Сетка и подписи Y
+  const ticks = 4;
+  for (let i = 0; i <= ticks; i++) {
+    const value = ymin + (ymax - ymin) * i / ticks;
+    const yy = y(value);
+    svg.appendChild(el('line', {x1: m.l, x2: W - m.r, y1: yy, y2: yy, stroke: '#e2e8f0', 'stroke-width': 1}));
+    const label = el('text', {x: m.l - 8, y: yy + 4, 'text-anchor': 'end', fill: '#64748b', 'font-size': 11});
+    label.textContent = fmtNum(value);
+    svg.appendChild(label);
+  }
+
+  // Подписи X
+  const xTicks = 6;
+  for (let i = 0; i <= xTicks; i++) {
+    const t = xmin + (xmax - xmin) * i / xTicks;
+    const xx = x(t);
+    svg.appendChild(el('line', {x1: xx, x2: xx, y1: H - m.b, y2: H - m.b + 5, stroke: '#cbd5e1', 'stroke-width': 1}));
+    const label = el('text', {x: xx, y: H - m.b + 18, 'text-anchor': 'middle', fill: '#64748b', 'font-size': 10.5});
+    label.textContent = fmtTime(new Date(t).toISOString(), true);
+    svg.appendChild(label);
+  }
+
+  // Линия
+  let path = '';
+  let started = false;
+  points.forEach(p => {
+    const val = p[key];
+    if (val === null || !Number.isFinite(val)) { started = false; return; }
+    const px = x(new Date(p.t).getTime());
+    const py = y(val);
+    path += (started ? 'L' : 'M') + px.toFixed(2) + ' ' + py.toFixed(2) + ' ';
+    started = true;
+  });
+  if (path) {
+    svg.appendChild(el('path', {
+      d: path, fill: 'none', stroke: opts.color, 'stroke-width': 1.5,
+      'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke'
+    }));
+  }
+
+  // Порог (для графика оценки)
+  if (opts.threshold !== null && opts.threshold !== undefined) {
+    const yy = y(opts.threshold);
+    svg.appendChild(el('line', {
+      x1: m.l, x2: W - m.r, y1: yy, y2: yy,
+      stroke: '#dc2626', 'stroke-width': 1.2, 'stroke-dasharray': '6 5', 'vector-effect': 'non-scaling-stroke'
+    }));
+    const label = el('text', {x: W - m.r - 6, y: yy - 6, 'text-anchor': 'end', fill: '#dc2626', 'font-size': 11});
+    label.textContent = `порог ${fmtNum(opts.threshold)}`;
+    svg.appendChild(label);
+  }
+
+  // Точки обнаруженных аномалий
+  if (opts.showPoints) {
+    points.forEach(p => {
+      if (!p.p || p[key] === null || !Number.isFinite(p[key])) return;
+      const dot = el('circle', {
+        cx: x(new Date(p.t).getTime()), cy: y(p[key]), r: 2.6,
+        fill: '#dc2626', 'fill-opacity': 0.85
+      });
+      if (opts.explain) {
+        dot.style.cursor = 'pointer';
+        const title = el('title', {});
+        title.textContent = 'Объяснить точку ' + fmtTime(p.t, true);
+        dot.appendChild(title);
+        dot.addEventListener('click', () => openExplain(p.t));
+      }
+      svg.appendChild(dot);
+    });
+  }
+}
+
+async function loadSummary() {
+  const summary = await (await fetch(withService(API.summary))).json();
+  state.threshold = summary.threshold;
+  const labeled = summary.labeled !== false;
+  const f1 = summary.f1;
+  const f1El = document.getElementById('kpiF1');
+  f1El.textContent = f1 === undefined ? '—' : f1.toFixed(3);
+  f1El.classList.remove('good', 'mid', 'bad');
+  if (f1 >= 0.85) f1El.classList.add('good');
+  else if (f1 >= 0.65) f1El.classList.add('mid');
+  else if (f1 !== undefined) f1El.classList.add('bad');
+  const strictF1 = summary.strict && summary.strict.f1 !== undefined
+    ? summary.strict.f1.toFixed(3) : '—';
+  document.getElementById('kpiF1Sub').textContent =
+    labeled ? `на тестовой выборке, с допуском; строгая F1 = ${strictF1}` : 'нет разметки is_anomaly';
+
+  document.getElementById('kpiPrecision').textContent =
+    summary.precision === undefined ? '—' : summary.precision.toFixed(3);
+  const strictP = summary.strict && summary.strict.precision !== undefined
+    ? summary.strict.precision.toFixed(3) : '—';
+  document.getElementById('kpiPrecisionSub').textContent =
+    labeled ? `с допуском; строгая precision = ${strictP}` : 'нужна разметка';
+  document.getElementById('kpiRecall').textContent =
+    summary.recall === undefined ? '—' : summary.recall.toFixed(3);
+  document.getElementById('kpiRecallSub').textContent =
+    labeled ? 'доля найденных аномалий' : 'нужна разметка';
+
+  if (labeled && summary.total_events !== undefined) {
+    document.getElementById('kpiEvents').textContent =
+      `${summary.detected_events ?? '—'}/${summary.total_events}`;
+    document.getElementById('kpiEventsSub').textContent = 'инцидентов обнаружено';
+  } else {
+    document.getElementById('kpiEvents').textContent =
+      summary.episodes ?? summary.predicted_anomalies ?? '—';
+    document.getElementById('kpiEventsSub').textContent =
+      summary.episodes !== undefined ? 'аномальных эпизодов' : 'аномальных точек';
+  }
+  document.getElementById('kpiFP').textContent =
+    labeled ? (summary.false_positives ?? '—') : '—';
+
+  const source = summary.source ? `${summary.source} · ` : '';
+  document.getElementById('subtitle').textContent =
+    `${source}сервис ${summary.service || '—'} · ${summary.period ? fmtTime(summary.period[0], true) + ' — ' + fmtTime(summary.period[1], true) : ''}`;
+  const thresholdMethod = summary.threshold_method ? ` (${summary.threshold_method})` : '';
+  document.getElementById('modelBadge').textContent =
+    `модель: ${summary.model_arch || '—'} · окно ${summary.window || '—'} мин · порог ${summary.threshold != null ? summary.threshold.toFixed(4) : '—'}${thresholdMethod}`;
+  document.getElementById('periodHint').textContent =
+    labeled
+      ? `${summary.points ?? '—'} точек · precision ${summary.precision ?? '—'} · recall ${summary.recall ?? '—'}`
+      : `${summary.points ?? '—'} точек · разметка отсутствует`;
+  const thresholdInput = document.getElementById('thresholdInput');
+  if (document.activeElement !== thresholdInput && summary.threshold != null) {
+    thresholdInput.value = Number(summary.threshold.toPrecision(6));
+  }
+}
+
+async function loadSeries() {
+  const data = await (await fetch(withService(API.series(state.metric, state.range)))).json();
+  drawChart(document.getElementById('metricChart'), data.points, {
+    height: 300, color: '#0f766e', showPoints: true, valueKey: 'v', explain: true
+  });
+  drawChart(document.getElementById('scoreChart'), data.points, {
+    height: 220, color: '#2563eb', showPoints: true, threshold: state.threshold, valueKey: 's', explain: true
+  });
+}
+
+async function loadEvents() {
+  const data = await (await fetch(withService(API.anomalies))).json();
+  document.getElementById('eventsCount').textContent = `· всего ${data.total}`;
+  const body = document.getElementById('eventsBody');
+  body.innerHTML = '';
+  if (!data.events.length) {
+    body.innerHTML = '<tr><td colspan="6" class="empty">Аномалии не обнаружены</td></tr>';
+    return;
+  }
+  data.events.forEach(event => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${fmtTime(event.start, true)}</td>
+      <td class="num">${event.duration_min} мин</td>
+      <td class="num">${fmtNum(event.max_score)}</td>
+      <td>${event.true_type ? `<span class="tag">${esc(TYPE_LABELS[event.true_type] || event.true_type)}</span>` : '<span class="muted">—</span>'}</td>
+      <td>${fmtFeatures(event.top_features)}</td>
+      <td><button class="btn mini" data-t="${esc(event.max_score_t || event.end)}">Объяснить</button></td>`;
+    tr.querySelector('button').addEventListener('click', ev => openExplain(ev.currentTarget.dataset.t));
+    body.appendChild(tr);
+  });
+}
+
+let explainData = null;
+
+async function openExplain(t) {
+  const overlay = document.getElementById('explainOverlay');
+  overlay.classList.add('open');
+  document.getElementById('explainBody').style.visibility = 'hidden';
+  document.getElementById('explainMeta').textContent = 'загрузка объяснения…';
+  try {
+    const response = await fetch(withService('/api/explain?t=' + encodeURIComponent(t)));
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || response.statusText);
+    // explain_point отдаёт время как str(Timestamp) — нормализуем к ISO для new Date()
+    data.timestamps = data.timestamps.map(v => String(v).replace(' ', 'T'));
+    data.start = String(data.start).replace(' ', 'T');
+    data.end = String(data.end).replace(' ', 'T');
+    explainData = data;
+    renderExplain(data);
+  } catch (err) {
+    document.getElementById('explainMeta').textContent = 'Ошибка: ' + err.message;
+  }
+}
+
+function closeExplain() {
+  document.getElementById('explainOverlay').classList.remove('open');
+  explainData = null;
+}
+
+function renderExplain(data) {
+  const svc = data.service ? ` · сервис ${data.service}` : '';
+  const fb = data.fallback ? ' (fallback-модель default)' : '';
+  document.getElementById('explainMeta').textContent =
+    `${fmtTime(data.end, true)}${svc} · оценка ${fmtNum(data.score)} · окно ${data.window} мин${fb}`;
+  document.getElementById('explainBody').style.visibility = 'visible';
+  drawExplainHeatmap(data);
+  renderCounterfactual(data);
+  const select = document.getElementById('explainFeature');
+  select.innerHTML = data.features
+    .map(n => `<option value="${esc(n)}">${esc(FEATURE_LABELS[n] || n)}</option>`).join('');
+  select.value = data.top_features[0] || data.features[0];
+  drawExplainCompare();
+}
+
+function drawExplainHeatmap(data) {
+  const svg = document.getElementById('explainHeatmap');
+  svg.innerHTML = '';
+  const rows = data.contribution, cols = data.features;
+  const W = 940, left = 118, top = 30, right = 74;
+  const cellW = (W - left - right) / cols.length;
+  const cellH = Math.max(4, Math.min(13, 300 / rows.length));
+  const H = top + rows.length * cellH + 24;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  let max = 0;
+  rows.forEach(r => r.forEach(v => { if (v > max) max = v; }));
+  if (!max) max = 1;
+  cols.forEach((name, j) => {
+    const full = FEATURE_LABELS[name] || name;
+    const label = el('text', {x: left + j * cellW + cellW / 2, y: top - 8, 'text-anchor': 'middle', fill: '#475569', 'font-size': 9.5});
+    label.textContent = full.length > 13 ? full.slice(0, 12) + '…' : full;
+    const title = el('title', {}); title.textContent = full; label.appendChild(title);
+    svg.appendChild(label);
+  });
+  const step = Math.max(1, Math.ceil(rows.length / 10));
+  rows.forEach((row, i) => {
+    if (i % step === 0 || i === rows.length - 1) {
+      const t = el('text', {x: left - 6, y: top + i * cellH + cellH / 2 + 3, 'text-anchor': 'end', fill: '#64748b', 'font-size': 9.5});
+      t.textContent = fmtTime(data.timestamps[i], false);
+      svg.appendChild(t);
+    }
+    row.forEach((v, j) => {
+      const k = Math.min(1, v / max);
+      const rect = el('rect', {x: left + j * cellW, y: top + i * cellH, width: cellW, height: cellH, fill: `rgba(220,38,38,${(0.05 + 0.95 * k).toFixed(3)})`, class: 'heatmap-cell'});
+      const title = el('title', {});
+      title.textContent = `${fmtTime(data.timestamps[i], true)} · ${FEATURE_LABELS[cols[j]] || cols[j]}: ${fmtNum(v)}`;
+      rect.appendChild(title);
+      svg.appendChild(rect);
+    });
+  });
+  const barX = W - right + 18, barH = rows.length * cellH;
+  for (let i = 0; i < 20; i++) {
+    const k = 1 - i / 19;
+    svg.appendChild(el('rect', {x: barX, y: top + barH * i / 20, width: 14, height: barH / 20 + 0.5, fill: `rgba(220,38,38,${(0.05 + 0.95 * k).toFixed(3)})`}));
+  }
+  const hi = el('text', {x: barX + 20, y: top + 8, fill: '#64748b', 'font-size': 9.5});
+  hi.textContent = fmtNum(max); svg.appendChild(hi);
+  const lo = el('text', {x: barX + 20, y: top + barH, fill: '#64748b', 'font-size': 9.5});
+  lo.textContent = '0'; svg.appendChild(lo);
+}
+
+function renderCounterfactual(data) {
+  const cf = data.counterfactual;
+  const chip = n => `<span class="tag soft">${esc(FEATURE_LABELS[n] || n)}</span>`;
+  let html = `<p class="hint">Ошибка окна: ${fmtNum(cf.error_before)} → ${fmtNum(cf.error_after)} ` +
+    `после замены топ-${cf.best_features.length}: ${cf.best_features.map(chip).join(' ')} ` +
+    `· снижение ${Number(cf.best_reduction_pct).toFixed(1)}%</p>`;
+  html += '<table class="cf-table"><thead><tr><th>Признак</th><th>База (медиана)</th>' +
+    '<th>Ошибка после замены</th><th>Снижение ошибки</th></tr></thead><tbody>';
+  cf.single.forEach(row => {
+    html += `<tr><td>${esc(FEATURE_LABELS[row.feature] || row.feature)}</td>` +
+      `<td class="num">${fmtNum(cf.baseline[row.feature])}</td>` +
+      `<td class="num">${fmtNum(row.error_after)}</td>` +
+      `<td class="num">${Number(row.reduction_pct).toFixed(1)}%</td></tr>`;
+  });
+  html += '</tbody></table>';
+  if (cf.cumulative.length) {
+    html += '<p class="hint">Жадные шаги: ' + cf.cumulative.map(s =>
+      `${s.step}) +${esc(FEATURE_LABELS[s.added] || s.added)} → ${fmtNum(s.error_after)} (−${Number(s.reduction_pct).toFixed(1)}%)`
+    ).join(' · ') + '</p>';
+  }
+  document.getElementById('explainCf').innerHTML = html;
+}
+
+function drawExplainCompare() {
+  if (!explainData) return;
+  const svg = document.getElementById('explainCompare');
+  const name = document.getElementById('explainFeature').value;
+  const orig = explainData.original[name] || [];
+  const recon = explainData.reconstruction[name] || [];
+  const stamps = explainData.timestamps;
+  svg.innerHTML = '';
+  const W = 940, H = 260, m = {l: 62, r: 16, t: 14, b: 30};
+  const xs = stamps.map(t => new Date(t).getTime());
+  const xmin = Math.min(...xs), xmax = Math.max(...xs);
+  const vals = orig.concat(recon).filter(v => Number.isFinite(v));
+  if (!vals.length) return;
+  let ymin = Math.min(...vals), ymax = Math.max(...vals);
+  if (ymin === ymax) { ymin -= 1; ymax += 1; }
+  const pad = (ymax - ymin) * 0.1; ymin -= pad; ymax += pad;
+  const x = t => m.l + (t - xmin) / (xmax - xmin || 1) * (W - m.l - m.r);
+  const y = v => H - m.b - (v - ymin) / (ymax - ymin || 1) * (H - m.t - m.b);
+  for (let i = 0; i <= 4; i++) {
+    const v = ymin + (ymax - ymin) * i / 4, yy = y(v);
+    svg.appendChild(el('line', {x1: m.l, x2: W - m.r, y1: yy, y2: yy, stroke: '#e2e8f0', 'stroke-width': 1}));
+    const label = el('text', {x: m.l - 8, y: yy + 3.5, 'text-anchor': 'end', fill: '#64748b', 'font-size': 10.5});
+    label.textContent = fmtNum(v); svg.appendChild(label);
+  }
+  for (let i = 0; i <= 4; i++) {
+    const t = xmin + (xmax - xmin) * i / 4;
+    const label = el('text', {x: x(t), y: H - m.b + 16, 'text-anchor': 'middle', fill: '#64748b', 'font-size': 10.5});
+    label.textContent = fmtTime(new Date(t).toISOString(), false); svg.appendChild(label);
+  }
+  const line = (values, color, dash) => {
+    let d = '', started = false;
+    values.forEach((v, i) => {
+      if (!Number.isFinite(v)) { started = false; return; }
+      d += (started ? 'L' : 'M') + x(xs[i]).toFixed(2) + ' ' + y(v).toFixed(2) + ' ';
+      started = true;
+    });
+    if (d) svg.appendChild(el('path', {d, fill: 'none', stroke: color, 'stroke-width': 1.6, 'stroke-dasharray': dash || '', 'vector-effect': 'non-scaling-stroke'}));
+  };
+  line(orig, '#0f766e');
+  line(recon, '#ea580c', '5 4');
+}
+
+// F-DSK-02: навигация из нативного меню «Настройки» к карточкам функций
+function focusCard(id) {
+  const card = document.getElementById(id);
+  if (!card) return;
+  card.scrollIntoView({behavior: 'smooth', block: 'start'});
+  card.classList.add('card-flash');
+  setTimeout(() => card.classList.remove('card-flash'), 1600);
+}
+
+// F-DSK-08: уведомление о запасном режиме — параметр ?fallback= добавляет desktop_window.py
+(() => {
+  const reason = new URLSearchParams(location.search).get('fallback');
+  if (!reason) return;
+  document.getElementById('fallbackReason').textContent = reason;
+  const banner = document.getElementById('fallbackBanner');
+  banner.classList.add('show');
+  document.getElementById('fallbackClose').addEventListener('click', () => banner.classList.remove('show'));
+})();
+
+document.getElementById('explainClose').addEventListener('click', closeExplain);
+document.getElementById('explainOverlay').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeExplain();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeExplain(); });
+document.getElementById('explainFeature').addEventListener('change', drawExplainCompare);
+
+document.getElementById('metricSelect').addEventListener('change', e => {
+  state.metric = e.target.value;
+  loadSeries();
+});
+document.getElementById('rangeSelect').addEventListener('change', e => {
+  state.range = e.target.value;
+  loadSeries();
+});
+
+async function loadServices() {
+  const select = document.getElementById('serviceSelect');
+  try {
+    const data = await (await fetch('/api/services')).json();
+    const names = (data.services || []).map(s => s.name);
+    select.innerHTML = '<option value="all">Все сервисы</option>' +
+      names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+    if (state.service !== 'all' && !names.includes(state.service)) state.service = 'all';
+    select.value = state.service;
+  } catch (err) {
+    console.error('services', err);
+  }
+}
+
+document.getElementById('serviceSelect').addEventListener('change', e => {
+  state.service = e.target.value;
+  refreshAll();
+  loadDrift();
+});
+
+async function refreshAll() {
+  document.getElementById('exportBtn').href = withService('/api/export');
+  await loadSummary();
+  await Promise.all([loadSeries(), loadEvents()]);
+}
+
+function setStatus(text, kind) {
+  const node = document.getElementById('dataStatus');
+  node.textContent = text;
+  node.className = 'hint' + (kind ? ' ' + kind : '');
+}
+
+const fileInput = document.getElementById('fileInput');
+const loadBtn = document.getElementById('loadBtn');
+loadBtn.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', async () => {
+  const file = fileInput.files[0];
+  if (!file) return;
+  loadBtn.disabled = true;
+  setStatus(`Анализ ${file.name}…`);
+  try {
+    const form = new FormData();
+    form.append('file', file);
+    const response = await fetch('/api/load', {method: 'POST', body: form});
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || response.statusText);
+    const threshold = result.threshold != null ? Number(result.threshold.toPrecision(6)) : '—';
+    setStatus(`Загружено: ${result.points} точек · порог ${threshold}`, 'ok');
+    await loadServices();
+    await refreshAll();
+  } catch (err) {
+    setStatus('Ошибка: ' + err.message, 'error');
+  } finally {
+    loadBtn.disabled = false;
+    fileInput.value = '';
+  }
+});
+
+document.getElementById('thresholdBtn').addEventListener('click', async () => {
+  const value = parseFloat(document.getElementById('thresholdInput').value);
+  if (!Number.isFinite(value) || value < 0) {
+    setStatus('Введите неотрицательный порог', 'error');
+    return;
+  }
+  try {
+    const response = await fetch('/api/threshold', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({value})
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || response.statusText);
+    setStatus(`Порог ${value}: аномальных точек — ${result.predicted_anomalies}`, 'ok');
+    await refreshAll();
+  } catch (err) {
+    setStatus('Ошибка: ' + err.message, 'error');
+  }
+});
+
+function setSourceStatus(id, text, ok) {
+  const node = document.getElementById(id);
+  node.textContent = text;
+  node.className = 'hint source-status' + (ok === true ? ' ok' : ok === false ? ' error' : '');
+}
+
+async function loadSources() {
+  try {
+    const response = await fetch('/api/sources');
+    if (!response.ok) return;
+    const data = await response.json();
+    const otlp = data.otlp || {};
+    document.getElementById('otlpPoints').textContent = otlp.points_buffered ?? 0;
+    document.getElementById('otlpBatches').textContent = otlp.batches_received ?? 0;
+    const services = (otlp.services || []).join(', ');
+    document.getElementById('otlpStats').textContent = otlp.last_received
+      ? `последний батч: ${fmtTime(otlp.last_received, true)}${services ? ' · сервисы: ' + services : ''}`
+      : 'данные ещё не поступали';
+    const urlInput = document.getElementById('promUrl');
+    if (data.prometheus && data.prometheus.url && !urlInput.dataset.touched) {
+      urlInput.value = data.prometheus.url;
+    }
+  } catch (err) {
+    console.error('sources', err);
+  }
+}
+
+async function loadDrift() {
+  const badge = document.getElementById('driftBadge');
+  const metrics = document.getElementById('driftMetrics');
+  const reco = document.getElementById('driftReco');
+  try {
+    const response = await fetch(withService('/api/drift'));
+    const data = await response.json();
+    if (!response.ok) {
+      badge.textContent = 'н/д';
+      badge.className = 'drift-badge unknown';
+      metrics.textContent = data.error || '';
+      reco.textContent = '';
+      return;
+    }
+    const severity = data.severity || 'unknown';
+    const labels = {none: 'дрейф не выявлен', low: 'слабый сдвиг', medium: 'умеренный дрейф', high: 'сильный дрейф', unknown: 'недостаточно данных'};
+    badge.textContent = labels[severity] || severity;
+    badge.className = 'drift-badge ' + severity;
+    const m = data.metrics || {};
+    metrics.textContent = m.psi !== undefined
+      ? `PSI ${fmtNum(m.psi)} · KS p=${m.ks_pvalue} · среднее ${m.mean_reference} → ${m.mean_current} (${m.mean_shift_pct}%)`
+      : `точек: эталон ${data.window?.reference_points ?? 0}, текущие ${data.window?.current_points ?? 0}`;
+    reco.textContent = data.recommendation || '';
+    if (data.auto_retrain && data.auto_retrain.task_id) {
+      document.getElementById('retrainStatus').textContent =
+        'дрейф обнаружен — запущено автопереобучение';
+      watchRetrain(data.auto_retrain.task_id);
+    }
+  } catch (err) {
+    console.error('drift', err);
+  }
+}
+
+document.getElementById('promUrl').addEventListener('input', e => {
+  e.target.dataset.touched = '1';
+});
+
+document.getElementById('promTest').addEventListener('click', async () => {
+  const button = document.getElementById('promTest');
+  button.disabled = true;
+  setSourceStatus('promStatus', 'проверка подключения…', null);
+  try {
+    const response = await fetch('/api/sources/test', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({source: 'prometheus', url: document.getElementById('promUrl').value})
+    });
+    const result = await response.json();
+    if (result.ok) {
+      setSourceStatus('promStatus', `подключение установлено · версия ${result.version || '—'} · ${result.latency_ms} мс`, true);
+    } else {
+      setSourceStatus('promStatus', 'ошибка: ' + (result.error || 'нет ответа'), false);
+    }
+  } catch (err) {
+    setSourceStatus('promStatus', 'ошибка: ' + err.message, false);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById('promLoad').addEventListener('click', async () => {
+  const button = document.getElementById('promLoad');
+  button.disabled = true;
+  setSourceStatus('promStatus', 'загрузка метрик из Prometheus…', null);
+  try {
+    const response = await fetch('/api/sources/ingest', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        source: 'prometheus',
+        url: document.getElementById('promUrl').value,
+        start: document.getElementById('promRange').value,
+        end: 'now'
+      })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || response.statusText);
+    const rows = result.report?.rows ?? 0;
+    const warning = result.output?.warning ? ' · ' + result.output.warning : '';
+    setSourceStatus('promStatus', `получено ${rows} точек${warning}`, true);
+    await loadSources();
+    await loadServices();
+    await refreshAll();
+  } catch (err) {
+    setSourceStatus('promStatus', 'ошибка: ' + err.message, false);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById('otlpApply').addEventListener('click', async () => {
+  const button = document.getElementById('otlpApply');
+  button.disabled = true;
+  try {
+    const response = await fetch('/api/sources/otlp/apply', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || response.statusText);
+    setSourceStatus('otlpStatus', `применено ${result.rows} точек`, true);
+    await loadSources();
+    await loadServices();
+    await refreshAll();
+  } catch (err) {
+    setSourceStatus('otlpStatus', 'ошибка: ' + err.message, false);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+// --- полный цикл одной кнопкой (F-DSK-04) ---------------------------------
+let fcTimer = null;
+let fcStream = null;
+
+function stopFcWatchers() {
+  if (fcTimer) { clearInterval(fcTimer); fcTimer = null; }
+  if (fcStream) { fcStream.close(); fcStream = null; }
+}
+
+function applyFullcycleTask(task) {
+  document.getElementById('fullcycleProgress').style.width =
+    Math.round((task.progress || 0) * 100) + '%';
+  document.getElementById('fullcycleMessage').textContent = task.message || '';
+  const log = document.getElementById('fullcycleLog');
+  log.textContent = (task.log || []).join('\n');
+  log.scrollTop = log.scrollHeight;
+  if (task.status === 'done') {
+    stopFcWatchers();
+    const r = task.result || {};
+    document.getElementById('fullcycleStatus').textContent =
+      `готово · ${r.points ?? '—'} точек · порог ${fmtNum(r.threshold)} · аномалий ${r.anomalies_predicted ?? '—'}`;
+    document.getElementById('fullcycleBtn').disabled = false;
+    loadServices();
+    refreshAll();
+    loadDrift();
+  } else if (task.status === 'error') {
+    stopFcWatchers();
+    document.getElementById('fullcycleStatus').textContent = 'ошибка';
+    document.getElementById('fullcycleMessage').textContent = task.error || task.message;
+    document.getElementById('fullcycleBtn').disabled = false;
+  }
+}
+
+function pollFullcycle() {
+  fetch('/api/fullcycle/status')
+    .then(async response => {
+      const task = await response.json();
+      if (!response.ok) throw new Error(task.error || response.statusText);
+      applyFullcycleTask(task);
+    })
+    .catch(err => {
+      stopFcWatchers();
+      document.getElementById('fullcycleStatus').textContent = 'ошибка: ' + err.message;
+      document.getElementById('fullcycleBtn').disabled = false;
+    });
+}
+
+function watchFullcycle() {
+  stopFcWatchers();
+  if (window.EventSource) {
+    // Живой поток: сервер присылает снимок задачи при каждом изменении.
+    fcStream = new EventSource('/api/fullcycle/stream');
+    fcStream.onmessage = event => {
+      try { applyFullcycleTask(JSON.parse(event.data)); } catch (err) { console.error(err); }
+    };
+    fcStream.onerror = () => {
+      if (fcStream) { fcStream.close(); fcStream = null; }
+      if (!fcTimer) fcTimer = setInterval(pollFullcycle, 1000);
+      pollFullcycle();
+    };
+  } else {
+    fcTimer = setInterval(pollFullcycle, 1000);
+    pollFullcycle();
+  }
+}
+
+document.getElementById('fullcycleBtn').addEventListener('click', async () => {
+  const button = document.getElementById('fullcycleBtn');
+  button.disabled = true;
+  document.getElementById('fullcycleStatus').textContent = 'запуск…';
+  document.getElementById('fullcycleLog').textContent = '';
+  document.getElementById('fullcycleProgress').style.width = '0%';
+  try {
+    const response = await fetch('/api/fullcycle', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        days: Number(document.getElementById('fcDays').value),
+        epochs: Number(document.getElementById('fcEpochs').value),
+        arch: document.getElementById('fcArch').value,
+      }),
+    });
+    const task = await response.json();
+    if (!response.ok) throw new Error(task.error || response.statusText);
+    watchFullcycle();
+  } catch (err) {
+    document.getElementById('fullcycleStatus').textContent = 'ошибка: ' + err.message;
+    button.disabled = false;
+  }
+});
+
+async function loadFullcycleCapability() {
+  // F-DSK-05: бейдж режима; карточка полного цикла — только в режиме «Полный».
+  try {
+    const health = await (await fetch('/api/health')).json();
+    if (health.mode) {
+      const badge = document.getElementById('modeBadge');
+      badge.textContent = health.mode === 'full' ? 'режим: Полный (PyTorch)' : 'режим: Лёгкий (ONNX)';
+      badge.style.display = '';
+    }
+    document.getElementById('fullcycleCard').style.display = health.full_cycle ? '' : 'none';
+  } catch (err) { /* веб-версия без флага — карточка скрыта */ }
+}
+
+// --- автоматическое переобучение (F-RET-07) -------------------------------
+let retrainTaskId = null;
+let retrainTimer = null;
+let retrainStream = null;
+
+function stopRetrainWatchers() {
+  if (retrainTimer) { clearInterval(retrainTimer); retrainTimer = null; }
+  if (retrainStream) { retrainStream.close(); retrainStream = null; }
+}
+
+function drawLossChart(history) {
+  const canvas = document.getElementById('lossChart');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  if (!history || history.length < 2) {
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '14px sans-serif';
+    ctx.fillText('Кривая обучения появится после запуска переобучения', 20, H / 2);
+    return;
+  }
+  const train = history.map(h => h.train_loss);
+  const val = history.map(h => h.val_loss);
+  const all = train.concat(val).filter(Number.isFinite);
+  let ymin = Math.min(...all), ymax = Math.max(...all);
+  if (ymin === ymax) { ymin -= 1; ymax += 1; }
+  const m = {l: 64, r: 16, t: 18, b: 32};
+  const x = i => m.l + (i / (history.length - 1)) * (W - m.l - m.r);
+  const y = v => m.t + (1 - (v - ymin) / (ymax - ymin)) * (H - m.t - m.b);
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.fillStyle = '#64748b';
+  ctx.font = '10.5px sans-serif';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const gy = m.t + (i / 4) * (H - m.t - m.b);
+    ctx.beginPath(); ctx.moveTo(m.l, gy); ctx.lineTo(W - m.r, gy); ctx.stroke();
+    const value = ymax - (ymax - ymin) * (i / 4);
+    ctx.fillText(value.toPrecision(3), 6, gy + 4);
+  }
+  const line = (values, color) => {
+    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath();
+    let started = false;
+    values.forEach((v, i) => {
+      if (!Number.isFinite(v)) { started = false; return; }
+      if (!started) { ctx.moveTo(x(i), y(v)); started = true; } else ctx.lineTo(x(i), y(v));
+    });
+    ctx.stroke();
+  };
+  line(train, '#2563eb');
+  line(val, '#f59e0b');
+
+  let bestIndex = -1, bestValue = Infinity;
+  val.forEach((v, i) => { if (Number.isFinite(v) && v < bestValue) { bestValue = v; bestIndex = i; } });
+  if (bestIndex >= 0) {
+    ctx.strokeStyle = 'rgba(5,150,105,.55)';
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(x(bestIndex), m.t); ctx.lineTo(x(bestIndex), H - m.b);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#059669';
+    ctx.fillText('best val', x(bestIndex) + 3, m.t + 10);
+  }
+  ctx.fillStyle = '#475569';
+  ctx.fillText('MSE по эпохам', 6, 11);
+  ctx.fillText(`эпоха ${history[0].epoch}`, m.l, H - 10);
+  ctx.fillText(`эпоха ${history[history.length - 1].epoch}`, W - m.r - 58, H - 10);
+}
+
+function applyRetrainTask(task) {
+  document.getElementById('retrainProgress').style.width =
+    Math.round((task.progress || 0) * 100) + '%';
+  document.getElementById('retrainMessage').textContent = task.message || '';
+  const log = document.getElementById('retrainLog');
+  log.textContent = (task.log || []).join('\n');
+  log.scrollTop = log.scrollHeight;
+  if (task.loss_history && task.loss_history.length) drawLossChart(task.loss_history);
+  if (task.status === 'done') {
+    stopRetrainWatchers();
+    const r = task.result || {};
+    document.getElementById('retrainStatus').textContent =
+      'F1: ' + (r.f1_old ?? 0).toFixed(3) + ' → ' + (r.f1_new ?? 0).toFixed(3) +
+      ' · ' + (r.replaced ? 'модель обновлена' : 'модель сохранена');
+    document.getElementById('retrainBtn').disabled = false;
+    loadRetrainHistory();
+    refreshAll();
+  } else if (task.status === 'error') {
+    stopRetrainWatchers();
+    document.getElementById('retrainStatus').textContent = 'ошибка';
+    document.getElementById('retrainMessage').textContent = task.error || task.message;
+    document.getElementById('retrainBtn').disabled = false;
+  }
+}
+
+function pollRetrain() {
+  if (!retrainTaskId) return;
+  fetch('/api/retrain/' + retrainTaskId)
+    .then(async response => {
+      const task = await response.json();
+      if (!response.ok) throw new Error(task.error || response.statusText);
+      applyRetrainTask(task);
+    })
+    .catch(err => {
+      stopRetrainWatchers();
+      document.getElementById('retrainStatus').textContent = 'ошибка: ' + err.message;
+      document.getElementById('retrainBtn').disabled = false;
+    });
+}
+
+function watchRetrain(taskId) {
+  retrainTaskId = taskId;
+  stopRetrainWatchers();
+  if (window.EventSource) {
+    // Живой поток: сервер присылает снимок задачи при каждом изменении.
+    retrainStream = new EventSource('/api/retrain/' + taskId + '/stream');
+    retrainStream.onmessage = event => {
+      try { applyRetrainTask(JSON.parse(event.data)); } catch (err) { console.error(err); }
+    };
+    retrainStream.onerror = () => {
+      if (retrainStream) { retrainStream.close(); retrainStream = null; }
+      if (!retrainTimer) retrainTimer = setInterval(pollRetrain, 1000);
+      pollRetrain();
+    };
+  } else {
+    retrainTimer = setInterval(pollRetrain, 1000);
+    pollRetrain();
+  }
+}
+
+async function loadRetrainHistory() {
+  try {
+    const data = await (await fetch('/api/retrain/history')).json();
+    const body = document.getElementById('historyBody');
+    if (!body) return;
+    if (!data.history || !data.history.length) {
+      body.innerHTML = '<tr><td colspan="5" class="empty">История пуста</td></tr>';
+      return;
+    }
+    body.innerHTML = data.history.map(item => {
+      const gain = (item.f1_new ?? 0) - (item.f1_old ?? 0);
+      const stamp = item.created_at ? item.created_at.replace('T', ' ').slice(0, 16) : '—';
+      return `<tr>
+        <td>${esc(stamp)}</td>
+        <td class="num">${fmtNum(item.f1_old)}</td>
+        <td class="num">${fmtNum(item.f1_new)}</td>
+        <td class="num ${gain > 0 ? 'f1-up' : 'f1-flat'}">${gain > 0 ? '+' : ''}${fmtNum(gain)}</td>
+        <td>${item.replaced ? '<span class="tag soft">да</span>' : '<span class="muted">нет</span>'}</td>
+      </tr>`;
+    }).join('');
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+async function loadAutoRetrain() {
+  try {
+    const state = await (await fetch('/api/retrain/auto')).json();
+    document.getElementById('autoRetrain').checked = !!state.enabled;
+    if (state.days) document.getElementById('retrainDays').value = state.days;
+  } catch (err) { /* режим недоступен — не блокируем дашборд */ }
+}
+
+document.getElementById('autoRetrain').addEventListener('change', async event => {
+  const enabled = event.target.checked;
+  try {
+    const response = await fetch('/api/retrain/auto', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        enabled,
+        days: parseInt(document.getElementById('retrainDays').value, 10) || 7
+      })
+    });
+    const state = await response.json();
+    if (!response.ok) throw new Error(state.error || response.statusText);
+    document.getElementById('retrainStatus').textContent = enabled
+      ? 'автопереобучение включено (при дрейфе medium/high)'
+      : 'автопереобучение выключено';
+  } catch (err) {
+    event.target.checked = !enabled;
+    document.getElementById('retrainStatus').textContent = 'ошибка: ' + err.message;
+  }
+});
+
+document.getElementById('retrainBtn').addEventListener('click', async () => {
+  const button = document.getElementById('retrainBtn');
+  const days = parseInt(document.getElementById('retrainDays').value, 10) || 7;
+  button.disabled = true;
+  document.getElementById('retrainStatus').textContent = 'запуск…';
+  document.getElementById('retrainProgress').style.width = '0%';
+  document.getElementById('retrainLog').textContent = '';
+  drawLossChart([]);
+  try {
+    const response = await fetch('/api/retrain', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({days})
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || response.statusText);
+    watchRetrain(data.task_id);
+  } catch (err) {
+    document.getElementById('retrainStatus').textContent = 'ошибка: ' + err.message;
+    button.disabled = false;
+  }
+});
+
+// --- алертинг (F-ALR-04) ----------------------------------------------------
+const ALERT_STATUS_LABELS = {
+  sent: 'отправлено', suppressed: 'подавлено', no_channels: 'каналы не настроены',
+  no_route: 'нет маршрута', partial: 'частично', error: 'ошибка'
+};
+
+function alertChannelBadges(channels) {
+  const node = document.getElementById('alertChannels');
+  const all = ['telegram', 'email', 'webhook', 'toast'];
+  node.innerHTML = all.map(name => {
+    const on = (channels || []).includes(name);
+    return `<span class="alert-chip ${on ? '' : 'off'}">${on ? '●' : '○'} ${name}</span>`;
+  }).join('') + (channels && channels.length
+    ? '' : '<span class="hint" style="margin:0;">каналы не настроены — задайте TZ_ALERT_*</span>');
+}
+
+function alertResultsText(results) {
+  if (!results || !results.length) return '<span class="muted">—</span>';
+  return results.map(r =>
+    `<span class="${r.ok ? '' : 'tag'}">${esc(r.channel)}${r.ok ? ' ✓' : ' ✗'}</span>`
+  ).join(' ');
+}
+
+async function loadAlerts() {
+  const card = document.getElementById('alertsCard');
+  try {
+    const response = await fetch('/api/alerts?limit=100');
+    if (!response.ok) throw new Error(response.status);
+    const data = await response.json();
+    document.getElementById('alertsEnabled').checked = !!data.enabled;
+    document.getElementById('alertCooldown').value =
+      Math.round((data.cooldown?.ttl_seconds || 0) / 60);
+    alertChannelBadges(data.channels);
+    const routes = data.routes || [];
+    document.getElementById('alertRoutes').value =
+      routes.length ? JSON.stringify(routes, null, 2) : '[]';
+    const log = data.log || [];
+    document.getElementById('alertLogCount').textContent = `· всего ${data.stats?.total ?? log.length}`;
+    const body = document.getElementById('alertLogBody');
+    if (!log.length) {
+      body.innerHTML = '<tr><td colspan="6" class="empty">Журнал пуст</td></tr>';
+      return;
+    }
+    body.innerHTML = log.slice().reverse().map(entry => `
+      <tr>
+        <td>${esc((entry.ts || '').replace('T', ' '))}</td>
+        <td>${esc(entry.service || 'default')}</td>
+        <td>${esc(entry.anomaly_type || '—')}${entry.test ? ' <span class="tag soft">тест</span>' : ''}</td>
+        <td class="num">${fmtNum(entry.score)}</td>
+        <td>${alertResultsText(entry.results)}</td>
+        <td><span class="status-pill ${esc(entry.status || 'error')}">${ALERT_STATUS_LABELS[entry.status] || esc(entry.status || '—')}</span></td>
+      </tr>`).join('');
+  } catch (err) {
+    // В десктопной сборке страница алертов может отсутствовать — скрываем карточку.
+    card.style.display = 'none';
+  }
+}
+
+function setAlertsStatus(text, kind) {
+  const node = document.getElementById('alertsStatus');
+  node.textContent = text;
+  node.className = 'hint' + (kind ? ' ' + kind : '');
+}
+
+document.getElementById('alertsSave').addEventListener('click', async () => {
+  const button = document.getElementById('alertsSave');
+  button.disabled = true;
+  try {
+    let routes;
+    try {
+      routes = JSON.parse(document.getElementById('alertRoutes').value || '[]');
+    } catch (err) {
+      throw new Error('некорректный JSON правил: ' + err.message);
+    }
+    const response = await fetch('/api/alerts/config', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        enabled: document.getElementById('alertsEnabled').checked,
+        cooldown_minutes: parseInt(document.getElementById('alertCooldown').value, 10) || 0,
+        routes
+      })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || response.statusText);
+    setAlertsStatus('настройки сохранены', 'ok');
+    await loadAlerts();
+  } catch (err) {
+    setAlertsStatus('ошибка: ' + err.message, 'error');
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById('alertsTest').addEventListener('click', async () => {
+  const button = document.getElementById('alertsTest');
+  button.disabled = true;
+  setAlertsStatus('отправка…', null);
+  try {
+    const response = await fetch('/api/alerts/test', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'
+    });
+    const result = await response.json();
+    const details = (result.results || []).map(r => `${r.channel}: ${r.ok ? 'ok' : 'ошибка — ' + r.detail}`).join('; ');
+    if (result.ok) {
+      setAlertsStatus('тест отправлен · ' + details, 'ok');
+    } else {
+      setAlertsStatus('тест не доставлен · ' + (result.reason || details || 'нет каналов'), 'error');
+    }
+    await loadAlerts();
+  } catch (err) {
+    setAlertsStatus('ошибка: ' + err.message, 'error');
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById('alertsClear').addEventListener('click', async () => {
+  try {
+    await fetch('/api/alerts/clear', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+    await loadAlerts();
+    setAlertsStatus('журнал очищен', 'ok');
+  } catch (err) {
+    setAlertsStatus('ошибка: ' + err.message, 'error');
+  }
+});
+
+(async () => {
+  try {
+    await loadServices();
+    await refreshAll();
+    await Promise.all([loadSources(), loadDrift(), loadRetrainHistory(), loadAutoRetrain(), loadAlerts(), loadFullcycleCapability()]);
+  } catch (err) {
+    console.error(err);
+    document.getElementById('subtitle').textContent = 'Ошибка загрузки данных: ' + err;
+  }
+})();
+</script>
+</body>
+</html>

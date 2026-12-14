@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ТЗ: Система обнаружения аномалий в телеметрии</title>
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --accent-color: #3498db;
+            --border-color: #bdc3c7;
+            --bg-color: #f9f9f9;
+            --text-color: #333;
+            --success-color: #27ae60;
+            --warning-color: #f39c12;
+            --danger-color: #e74c3c;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            line-height: 1.6;
+            color: var(--text-color);
+            background: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 40px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            border-radius: 8px;
+        }
+
+        header {
+            text-align: center;
+            border-bottom: 2px solid var(--primary-color);
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+        }
+
+        h1 { color: var(--primary-color); margin: 0; font-size: 1.8rem; }
+        h2 { 
+            color: var(--primary-color); 
+            border-left: 4px solid var(--accent-color); 
+            padding-left: 15px; 
+            margin-top: 40px; 
+            margin-bottom: 20px;
+            font-size: 1.4rem;
+        }
+        h3 { font-size: 1.1rem; color: #555; margin-top: 25px; }
+
+        .meta-info {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+            background: #ecf0f1;
+            padding: 20px;
+            border-radius: 6px;
+            margin-bottom: 30px;
+            font-size: 0.95rem;
+        }
+
+        /* Панель управления (прогресс + экспорт/импорт) */
+        .control-panel {
+            position: sticky;
+            top: 10px;
+            background: white;
+            padding: 12px 20px;
+            border-radius: 30px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            z-index: 100;
+            margin-bottom: 20px;
+            border: 1px solid var(--border-color);
+            flex-wrap: wrap;
+        }
+
+        .progress-section {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-grow: 1;
+        }
+
+        .progress-bar {
+            flex-grow: 1;
+            height: 10px;
+            background: #ecf0f1;
+            border-radius: 5px;
+            overflow: hidden;
+            min-width: 100px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--success-color);
+            width: 0%;
+            transition: width 0.3s ease, background 0.3s ease;
+        }
+
+        .btn {
+            border: none;
+            padding: 6px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 600;
+            transition: opacity 0.2s;
+            white-space: nowrap;
+        }
+        .btn:hover { opacity: 0.85; }
+        .btn-export { background: var(--accent-color); color: white; }
+        .btn-import { background: var(--warning-color); color: white; }
+        .btn-reset { background: var(--danger-color); color: white; }
+
+        /* Скрытый input для загрузки файла */
+        #importFileInput { display: none; }
+
+        /* Таблицы требований */
+        .req-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 25px;
+        }
+
+        .req-table th {
+            background: var(--primary-color);
+            color: white;
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+        }
+
+        .req-table td {
+            border: 1px solid var(--border-color);
+            padding: 12px;
+            vertical-align: top;
+        }
+
+        .req-id { font-weight: bold; color: var(--accent-color); white-space: nowrap; width: 100px; }
+        
+        .status-col { width: 50px; text-align: center; }
+        .note-col { width: 35%; }
+
+        input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+            accent-color: var(--success-color);
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 60px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 8px;
+            font-family: inherit;
+            font-size: 0.9rem;
+            resize: vertical;
+            transition: border-color 0.2s;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: var(--accent-color);
+            background: #fffdf5;
+        }
+
+        /* Уведомление о действии */
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: var(--primary-color);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.3s ease;
+            z-index: 1000;
+            pointer-events: none;
+        }
+        .toast.visible { opacity: 1; transform: translateY(0); }
+
+        /* Стили для печати */
+        @media print {
+            body { background: white; padding: 0; }
+            .container { box-shadow: none; padding: 0; max-width: 100%; }
+            .control-panel, .toast, #importFileInput { display: none !important; }
+            textarea { border: none; resize: none; min-height: auto; padding: 0; background: transparent; }
+            input[type="checkbox"] { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            h2 { page-break-before: always; }
+            h2:first-of-type { page-break-before: avoid; }
+            .req-table { page-break-inside: avoid; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ПАНЕЛЬ УПРАВЛЕНИЯ -->
+<div class="control-panel">
+    <div class="progress-section">
+        <span style="font-weight:bold; font-size:0.9rem;">Прогресс:</span>
+        <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+        <span id="progressText" style="font-size:0.9rem; min-width: 40px;">0%</span>
+    </div>
+    <button class="btn btn-export" onclick="exportJSON()" title="Скачать заполненные данные как JSON-файл">📥 Экспорт JSON</button>
+    <button class="btn btn-import" onclick="document.getElementById('importFileInput').click()" title="Загрузить JSON-файл от агента">📤 Импорт JSON</button>
+    <input type="file" id="importFileInput" accept=".json" onchange="importJSON(event)">
+    <button class="btn btn-reset" onclick="resetProgress()" title="Очистить все галочки и заметки">✕ Сброс</button>
+</div>
+
+<!-- УВЕДОМЛЕНИЕ -->
+<div class="toast" id="toast"></div>
+
+<div class="container">
+    <header>
+        <h1>ТЕХНИЧЕСКОЕ ЗАДАНИЕ</h1>
+        <p style="margin-top:10px; font-size:1.1rem;">на доработку программно-информационной системы обнаружения аномалий в телеметрии программных систем на основе нейросетевого автоэнкодера</p>
+    </header>
+
+    <div class="meta-info">
+        <div><strong>Исполнитель:</strong> Реутов Д.А.</div>
+        <div><strong>Дата составления:</strong> 14 декабря 2026 г.</div>
+        <div><strong>Статус проекта:</strong> Прототип реализован (Build1)</div>
+        <div><strong>Целевой артефакт:</strong> ВКР / Защищаемая система</div>
+    </div>
+
+    <!-- РАЗДЕЛ 1 -->
+    <h2>1. ОБЩИЕ СВЕДЕНИЯ И ЦЕЛИ ДОРАБОТКИ</h2>
+    <p><strong>1.1. Текущее состояние:</strong> Разработан прототип с MLP/LSTM автоэнкодерами, генератором синтетики, метриками качества, веб-дашбордом и ONNX-экспортом.</p>
+    <p><strong>1.2. Цель доработки:</strong> Доведение прототипа до уровня полноценной ПИС, пригодной для интеграции в реальный контур мониторинга, путем реализации модулей сбора данных, адаптивного порога, автопереобучения, интерпретируемости, алертинга и десктопного клиента.</p>
+    
+    <h3>1.3. Критерии приемки работ</h3>
+    <table class="req-table">
+        <thead><tr><th style="width:50px">✓</th><th>Критерий</th><th>Пояснение / Статус</th></tr></thead>
+        <tbody>
+            <tr><td class="status-col"><input type="checkbox" data-key="acc-1"></td><td>Система принимает телеметрию из Prometheus/OpenTelemetry в реальном времени</td><td class="note-col"><textarea data-key="acc-1-note" placeholder="Комментарий..."></textarea></td></tr>
+            <tr><td class="status-col"><input type="checkbox" data-key="acc-2"></td><td>Порог обнаружения адаптируется к дрейфу данных</td><td class="note-col"><textarea data-key="acc-2-note" placeholder="Комментарий..."></textarea></td></tr>
+            <tr><td class="status-col"><input type="checkbox" data-key="acc-3"></td><td>Реализован механизм автопереобучения при детекции дрейфа</td><td class="note-col"><textarea data-key="acc-3-note" placeholder="Комментарий..."></textarea></td></tr>
+            <tr><td class="status-col"><input type="checkbox" data-key="acc-4"></td><td>Для каждой аномалии формируется объяснение (вклад признаков, counterfactual)</td><td class="note-col"><textarea data-key="acc-4-note" placeholder="Комментарий..."></textarea></td></tr>
+            <tr><td class="status-col"><input type="checkbox" data-key="acc-5"></td><td>Поддерживается мультисервисная архитектура</td><td class="note-col"><textarea data-key="acc-5-note" placeholder="Комментарий..."></textarea></td></tr>
+            <tr><td class="status-col"><input type="checkbox" data-key="acc-6"></td><td>Реализована система алертинга с маршрутизацией и cooldown</td><td class="note-col"><textarea data-key="acc-6-note" placeholder="Комментарий..."></textarea></td></tr>
+            <tr><td class="status-col"><input type="checkbox" data-key="acc-7"></td><td>Система разворачивается одной командой через Docker Compose</td><td class="note-col"><textarea data-key="acc-7-note" placeholder="Комментарий..."></textarea></td></tr>
+            <tr><td class="status-col"><input type="checkbox" data-key="acc-8"></td><td>Все новые модули покрыты unit-тестами ≥ 80%</td><td class="note-col"><textarea data-key="acc-8-note" placeholder="Комментарий..."></textarea></td></tr>
+            <tr><td class="status-col"><input type="checkbox" data-key="acc-9"></td><td>Десктопное приложение предоставляет полный функционал системы через нативный GUI</td><td class="note-col"><textarea data-key="acc-9-note" placeholder="Комментарий..."></textarea></td></tr>
+        </tbody>
+    </table>
+
+    <!-- РАЗДЕЛ 2 -->
+    <h2>2. ФУНКЦИОНАЛЬНЫЕ ТРЕБОВАНИЯ К ДОРАБОТКЕ</h2>
+
+    <h3>2.1. Модуль интеграции с внешними источниками данных (src/ingestion/)</h3>
+    <table class="req-table">
+        <thead><tr><th>ID</th><th>Требование</th><th style="width:50px">✓</th><th>Пояснение / Заметки</th></tr></thead>
+        <tbody>
+            <tr><td class="req-id">F-ING-01</td><td>Подключение к Prometheus через HTTP API (/api/v1/query_range)</td><td class="status-col"><input type="checkbox" data-key="f-ing-01"></td><td class="note-col"><textarea data-key="f-ing-01-note" placeholder="URL, auth, метрики..."></textarea></td></tr>
+            <tr><td class="req-id">F-ING-02</td><td>Прием метрик по протоколу OpenTelemetry (OTLP/gRPC или OTLP/HTTP)</td><td class="status-col"><input type="checkbox" data-key="f-ing-02"></td><td class="note-col"><textarea data-key="f-ing-02-note" placeholder="Порт, формат..."></textarea></td></tr>
+            <tr><td class="req-id">F-ING-03</td><td>Конфигурация маппинга внешних имен метрик во внутренние в config.py</td><td class="status-col"><input type="checkbox" data-key="f-ing-03"></td><td class="note-col"><textarea data-key="f-ing-03-note" placeholder="Пример маппинга..."></textarea></td></tr>
+            <tr><td class="req-id">F-ING-04</td><td>Ресемплинг к минутному разрешению + обработка пропусков</td><td class="status-col"><input type="checkbox" data-key="f-ing-04"></td><td class="note-col"><textarea data-key="f-ing-04-note" placeholder="Метод интерполяции..."></textarea></td></tr>
+            <tr><td class="req-id">F-ING-05</td><td>CLI-команда ingest.py для выгрузки в CSV</td><td class="status-col"><input type="checkbox" data-key="f-ing-05"></td><td class="note-col"><textarea data-key="f-ing-05-note" placeholder="Флаги, параметры..."></textarea></td></tr>
+            <tr><td class="req-id">F-ING-06</td><td>Страница «Источники данных» в веб-дашборде с тестом подключения</td><td class="status-col"><input type="checkbox" data-key="f-ing-06"></td><td class="note-col"><textarea data-key="f-ing-06-note" placeholder="UI элементы..."></textarea></td></tr>
+        </tbody>
+    </table>
+
+    <h3>2.2. Модуль динамического порогового решения (src/detect.py)</h3>
+    <table class="req-table">
+        <thead><tr><th>ID</th><th>Требование</th><th style="width:50px">✓</th><th>Пояснение / Заметки</th></tr></thead>
+        <tbody>
+            <tr><td class="req-id">F-THR-01</td><td>Три метода: Rolling Stats (μ+k·σ), EWMA, Rolling Quantile</td><td class="status-col"><input type="checkbox" data-key="f-thr-01"></td><td class="note-col"><textarea data-key="f-thr-01-note" placeholder="Формулы, k, α..."></textarea></td></tr>
+            <tr><td class="req-id">F-THR-02</td><td>Конфигурируемые параметры через CLI и config</td><td class="status-col"><input type="checkbox" data-key="f-thr-02"></td><td class="note-col"><textarea data-key="f-thr-02-note" placeholder="Дефолтные значения..."></textarea></td></tr>
+            <tr><td class="req-id">F-THR-03</td><td>Детекция концептуального дрейфа данных</td><td class="status-col"><input type="checkbox" data-key="f-thr-03"></td><td class="note-col"><textarea data-key="f-thr-03-note" placeholder="Условие дрейфа..."></textarea></td></tr>
+            <tr><td class="req-id">F-THR-04</td><td>Структурированный отчет о дрейфе {drift_detected, severity, recommendation}</td><td class="status-col"><input type="checkbox" data-key="f-thr-04"></td><td class="note-col"><textarea data-key="f-thr-04-note" placeholder="Формат JSON..."></textarea></td></tr>
+            <tr><td class="req-id">F-THR-05</td><td>Сравнительный график статического vs динамических порогов в evaluate.py</td><td class="status-col"><input type="checkbox" data-key="f-thr-05"></td><td class="note-col"><textarea data-key="f-thr-05-note" placeholder="Визуализация зон FP..."></textarea></td></tr>
+        </tbody>
+    </table>
+
+    <h3>2.3. Модуль автоматического переобучения (retrain.py)</h3>
+    <table class="req-table">
+        <thead><tr><th>ID</th><th>Требование</th><th style="width:50px">✓</th><th>Пояснение / Заметки</th></tr></thead>
+        <tbody>
+            <tr><td class="req-id">F-RET-01</td><td>Автоформирование train-выборки из последних N дней (фильтрация аномалий)</td><td class="status-col"><input type="checkbox" data-key="f-ret-01"></td><td class="note-col"><textarea data-key="f-ret-01-note" placeholder="N дней, критерий фильтра..."></textarea></td></tr>
+            <tr><td class="req-id">F-RET-02</td><td>Обучение с early stopping + сравнение F1 new vs old</td><td class="status-col"><input type="checkbox" data-key="f-ret-02"></td><td class="note-col"><textarea data-key="f-ret-02-note" placeholder="Порог улучшения..."></textarea></td></tr>
+            <tr><td class="req-id">F-RET-03</td><td>Атомарная замена модели только при улучшении F1 ≥ 1%</td><td class="status-col"><input type="checkbox" data-key="f-ret-03"></td><td class="note-col"><textarea data-key="f-ret-03-note" placeholder="Механизм rename..."></textarea></td></tr>
+            <tr><td class="req-id">F-RET-04</td><td>Автоэкспорт в ONNX после замены PyTorch-чекпоинта</td><td class="status-col"><input type="checkbox" data-key="f-ret-04"></td><td class="note-col"><textarea data-key="f-ret-04-note" placeholder="Версия opset..."></textarea></td></tr>
+            <tr><td class="req-id">F-RET-05</td><td>История версий моделей в models/history/ с метаданными</td><td class="status-col"><input type="checkbox" data-key="f-ret-05"></td><td class="note-col"><textarea data-key="f-ret-05-note" placeholder="Поля метаданных..."></textarea></td></tr>
+            <tr><td class="req-id">F-RET-06</td><td>REST API: POST /api/retrain (async) + GET /api/retrain/&lt;task_id&gt;</td><td class="status-col"><input type="checkbox" data-key="f-ret-06"></td><td class="note-col"><textarea data-key="f-ret-06-note" placeholder="Task queue..."></textarea></td></tr>
+            <tr><td class="req-id">F-RET-07</td><td>GUI для запуска переобучения с визуализацией loss-кривой в реальном времени</td><td class="status-col"><input type="checkbox" data-key="f-ret-07"></td><td class="note-col"><textarea data-key="f-ret-07-note" placeholder="Desktop integration..."></textarea></td></tr>
+        </tbody>
+    </table>
+
+    <h3>2.4. Модуль расширенной интерпретируемости</h3>
+    <table class="req-table">
+        <thead><tr><th>ID</th><th>Требование</th><th style="width:50px">✓</th><th>Пояснение / Заметки</th></tr></thead>
+        <tbody>
+            <tr><td class="req-id">F-INT-01</td><td>Матрица вклада признаков во времени: contribution[i,j] = |x - decoder(encoder(x))|</td><td class="status-col"><input type="checkbox" data-key="f-int-01"></td><td class="note-col"><textarea data-key="f-int-01-note" placeholder="Размерность матрицы..."></textarea></td></tr>
+            <tr><td class="req-id">F-INT-02</td><td>Counterfactual-анализ: топ-K признаков, замена которых снижает ошибку</td><td class="status-col"><input type="checkbox" data-key="f-int-02"></td><td class="note-col"><textarea data-key="f-int-02-note" placeholder="K=3, метод замены..."></textarea></td></tr>
+            <tr><td class="req-id">F-INT-03</td><td>Модальное окно в дашборде: heatmap + counterfactual + график оригинал vs реконструкция</td><td class="status-col"><input type="checkbox" data-key="f-int-03"></td><td class="note-col"><textarea data-key="f-int-03-note" placeholder="JS библиотека графика..."></textarea></td></tr>
+        </tbody>
+    </table>
+
+    <h3>2.5. Модуль системы алертинга (src/alerting/)</h3>
+    <table class="req-table">
+        <thead><tr><th>ID</th><th>Требование</th><th style="width:50px">✓</th><th>Пояснение / Заметки</th></tr></thead>
+        <tbody>
+            <tr><td class="req-id">F-ALR-01</td><td>Каналы: Telegram Bot, Email (SMTP), Generic Webhook</td><td class="status-col"><input type="checkbox" data-key="f-alr-01"></td><td class="note-col"><textarea data-key="f-alr-01-note" placeholder="Токены, конфиг..."></textarea></td></tr>
+            <tr><td class="req-id">F-ALR-02</td><td>Cooldown-политика: подавление повторов по (service, anomaly_type)</td><td class="status-col"><input type="checkbox" data-key="f-alr-02"></td><td class="note-col"><textarea data-key="f-alr-02-note" placeholder="Хранилище состояний..."></textarea></td></tr>
+            <tr><td class="req-id">F-ALR-03</td><td>Конфигурируемые правила маршрутизации в config.py</td><td class="status-col"><input type="checkbox" data-key="f-alr-03"></td><td class="note-col"><textarea data-key="f-alr-03-note" placeholder="Структура AlertRule..."></textarea></td></tr>
+            <tr><td class="req-id">F-ALR-04</td><td>Страница настройки алертов + лог отправленных уведомлений в дашборде</td><td class="status-col"><input type="checkbox" data-key="f-alr-04"></td><td class="note-col"><textarea data-key="f-alr-04-note" placeholder="Фильтры лога..."></textarea></td></tr>
+            <tr><td class="req-id">F-ALR-05</td><td>Нативные OS-уведомления (Toast) как доп. канал в десктоп-приложении</td><td class="status-col"><input type="checkbox" data-key="f-alr-05"></td><td class="note-col"><textarea data-key="f-alr-05-note" placeholder="plyer / win10toast..."></textarea></td></tr>
+        </tbody>
+    </table>
+
+    <h3>2.6. Мультисервисная архитектура</h3>
+    <table class="req-table">
+        <thead><tr><th>ID</th><th>Требование</th><th style="width:50px">✓</th><th>Пояснение / Заметки</th></tr></thead>
+        <tbody>
+            <tr><td class="req-id">F-MSV-01</td><td>Хранение отдельных моделей: models/{service_name}/model.onnx</td><td class="status-col"><input type="checkbox" data-key="f-msv-01"></td><td class="note-col"><textarea data-key="f-msv-01-note" placeholder="Структура папок..."></textarea></td></tr>
+            <tr><td class="req-id">F-MSV-02</td><td>Fallback-модель models/default/model.onnx при отсутствии специфичной</td><td class="status-col"><input type="checkbox" data-key="f-msv-02"></td><td class="note-col"><textarea data-key="f-msv-02-note" placeholder="Логика fallback..."></textarea></td></tr>
+            <tr><td class="req-id">F-MSV-03</td><td>POST /api/detect принимает параметр service → роутинг на модель</td><td class="status-col"><input type="checkbox" data-key="f-msv-03"></td><td class="note-col"><textarea data-key="f-msv-03-note" placeholder="ModelRegistry..."></textarea></td></tr>
+            <tr><td class="req-id">F-MSV-04</td><td>Глобальный селектор сервиса в дашборде (фильтрация всех графиков/KPI)</td><td class="status-col"><input type="checkbox" data-key="f-msv-04"></td><td class="note-col"><textarea data-key="f-msv-04-note" placeholder="State management..."></textarea></td></tr>
+            <tr><td class="req-id">F-MSV-05</td><td>CLI обучения: флаг --service для сервис-специфичных моделей</td><td class="status-col"><input type="checkbox" data-key="f-msv-05"></td><td class="note-col"><textarea data-key="f-msv-05-note" placeholder="Путь сохранения..."></textarea></td></tr>
+        </tbody>
+    </table>
+
+    <h3>2.7. Модуль десктопного приложения (desktop_window.py)</h3>
+    <table class="req-table">
+        <thead><tr><th>ID</th><th>Требование</th><th style="width:50px">✓</th><th>Пояснение / Заметки</th></tr></thead>
+        <tbody>
+            <tr><td class="req-id">F-DSK-01</td><td>Нативный GUI (pywebview) инкапсулирующий весь функционал веб-дашборда</td><td class="status-col"><input type="checkbox" data-key="f-dsk-01"></td><td class="note-col"><textarea data-key="f-dsk-01-note" placeholder="Версия pywebview..."></textarea></td></tr>
+            <tr><td class="req-id">F-DSK-02</td><td>Стандартное меню (Файл/Вид/Настройки/Справка) со всеми функциями системы</td><td class="status-col"><input type="checkbox" data-key="f-dsk-02"></td><td class="note-col"><textarea data-key="f-dsk-02-note" placeholder="Пункты меню..."></textarea></td></tr>
+            <tr><td class="req-id">F-DSK-03</td><td>Системные диалоги выбора файлов и сохранения отчетов (не браузерные)</td><td class="status-col"><input type="checkbox" data-key="f-dsk-03"></td><td class="note-col"><textarea data-key="f-dsk-03-note" placeholder="API диалогов..."></textarea></td></tr>
+            <tr><td class="req-id">F-DSK-04</td><td>Кнопка полного цикла с прогресс-баром и логами в реальном времени</td><td class="status-col"><input type="checkbox" data-key="f-dsk-04"></td><td class="note-col"><textarea data-key="f-dsk-04-note" placeholder="Async task runner..."></textarea></td></tr>
+            <tr><td class="req-id">F-DSK-05</td><td>Два режима: «Полный» (PyTorch) и «Легкий» (ONNX only). Автопереключение.</td><td class="status-col"><input type="checkbox" data-key="f-dsk-05"></td><td class="note-col"><textarea data-key="f-dsk-05-note" placeholder="Feature detection..."></textarea></td></tr>
+            <tr><td class="req-id">F-DSK-06</td><td>Системный трей: сворачивание + нативные toast-уведомления об аномалиях</td><td class="status-col"><input type="checkbox" data-key="f-dsk-06"></td><td class="note-col"><textarea data-key="f-dsk-06-note" placeholder="Tray icon, библиотека..."></textarea></td></tr>
+            <tr><td class="req-id">F-DSK-07</td><td>Сохранение настроек в профиле пользователя (%APPDATA% / ~/.config)</td><td class="status-col"><input type="checkbox" data-key="f-dsk-07"></td><td class="note-col"><textarea data-key="f-dsk-07-note" placeholder="Формат конфига..."></textarea></td></tr>
+            <tr><td class="req-id">F-DSK-08</td><td>Fallback на браузер при отсутствии WebView2/pywebview с уведомлением</td><td class="status-col"><input type="checkbox" data-key="f-dsk-08"></td><td class="note-col"><textarea data-key="f-dsk-08-note" placeholder="Логика fallback..."></textarea></td></tr>
+        </tbody>
+    </table>
+
+    <!-- РАЗДЕЛ 3 -->
+    <h2>3. НЕФУНКЦИОНАЛЬНЫЕ ТРЕБОВАНИЯ</h2>
+    <table class="req-table">
+        <thead><tr><th>ID</th><th>Требование</th><th style="width:50px">✓</th><th>Пояснение / Заметки</th></tr></thead>
+        <tbody>
+            <tr><td class="req-id">NF-01</td><td>Docker: docker compose up (app + Prometheus + Grafana + node_exporter). Multi-stage Dockerfile.</td><td class="status-col"><input type="checkbox" data-key="nf-01"></td><td class="note-col"><textarea data-key="nf-01-note" placeholder="Версии образов..."></textarea></td></tr>
+            <tr><td class="req-id">NF-02</td><td>CI/CD: GitHub Actions (lint → test → build ONNX → docker → push GHCR)</td><td class="status-col"><input type="checkbox" data-key="nf-02"></td><td class="note-col"><textarea data-key="nf-02-note" placeholder="Workflow file..."></textarea></td></tr>
+            <tr><td class="req-id">NF-03</td><td>OpenAPI/Swagger автогенерация из Flask, доступна по /api/docs</td><td class="status-col"><input type="checkbox" data-key="nf-03"></td><td class="note-col"><textarea data-key="nf-03-note" placeholder="flask-smorest/flasgger..."></textarea></td></tr>
+            <tr><td class="req-id">NF-04</td><td>Latency инференса p99 ≤ 100 мс (окно 30 точек, CPU). benchmark.py + таблица.</td><td class="status-col"><input type="checkbox" data-key="nf-04"></td><td class="note-col"><textarea data-key="nf-04-note" placeholder="Результаты замеров..."></textarea></td></tr>
+            <tr><td class="req-id">NF-05</td><td>/metrics в формате Prometheus: anomaly_score, reconstruction_error, inference_latency_seconds, alerts_sent_total</td><td class="status-col"><input type="checkbox" data-key="nf-05"></td><td class="note-col"><textarea data-key="nf-05-note" placeholder="Grafana dashboard JSON..."></textarea></td></tr>
+            <tr><td class="req-id">NF-06</td><td>Testing: покрытие новых модулей ≥ 80%. Интеграционный тест сквозного цикла.</td><td class="status-col"><input type="checkbox" data-key="nf-06"></td><td class="note-col"><textarea data-key="nf-06-note" placeholder="Coverage report..."></textarea></td></tr>
+            <tr><td class="req-id">NF-07</td><td>README_EN.md с полной английской документацией + взаимные ссылки RU/EN</td><td class="status-col"><input type="checkbox" data-key="nf-07"></td><td class="note-col"><textarea data-key="nf-07-note" placeholder="Переводчик, проверка..."></textarea></td></tr>
+            <tr><td class="req-id">NF-08</td><td>Desktop Bundle: автономный .exe/AppImage через PyInstaller/Nuitka. Размер ≤ 300 МБ (без PyTorch).</td><td class="status-col"><input type="checkbox" data-key="nf-08"></td><td class="note-col"><textarea data-key="nf-08-note" placeholder="Spec file, excludes..."></textarea></td></tr>
+            <tr><td class="req-id">NF-09</td><td>Cross-platform desktop: Windows 10/11 + Linux Ubuntu 22.04+. Тестирование на обеих.</td><td class="status-col"><input type="checkbox" data-key="nf-09"></td><td class="note-col"><textarea data-key="nf-09-note" placeholder="CI matrix..."></textarea></td></tr>
+            <tr><td class="req-id">NF-10</td><td>UX Consistency: UI десктопа визуально идентичен веб-дашборду. Различия только в нативных элементах.</td><td class="status-col"><input type="checkbox" data-key="nf-10"></td><td class="note-col"><textarea data-key="nf-10-note" placeholder="CSS shared..."></textarea></td></tr>
+        </tbody>
+    </table>
+
+    <!-- РАЗДЕЛ 4 -->
+    <h2>4. ПЛАН-ГРАФИК РЕАЛИЗАЦИИ</h2>
+    <table class="req-table">
+        <thead><tr><th style="width:50px">✓</th><th>Этап</th><th>Срок</th><th>Задачи</th><th>Артефакт</th><th>Заметки</th></tr></thead>
+        <tbody>
+            <tr><td class="status-col"><input type="checkbox" data-key="stage-1"></td><td>Этап 1</td><td>Неделя 1</td><td>F-ING-01..06, F-THR-01..05</td><td>Prometheus-адаптер, динамический порог, график</td><td class="note-col"><textarea data-key="stage-1-note" placeholder="Даты, риски..."></textarea></td></tr>
+            <tr><td class="status-col"><input type="checkbox" data-key="stage-2"></td><td>Этап 2</td><td>Неделя 2</td><td>F-RET-01..07, F-ALR-01..05</td><td>Retraining pipeline, Telegram/Webhook/Toast алертинг</td><td class="note-col"><textarea data-key="stage-2-note" placeholder="Даты, риски..."></textarea></td></tr>
+            <tr><td class="status-col"><input type="checkbox" data-key="stage-3"></td><td>Этап 3</td><td>Неделя 3</td><td>F-MSV-01..05, F-INT-01..03</td><td>Мультисервисный реестр, heatmap + counterfactual</td><td class="note-col"><textarea data-key="stage-3-note" placeholder="Даты, риски..."></textarea></td></tr>
+            <tr><td class="status-col"><input type="checkbox" data-key="stage-35"></td><td>Этап 3.5</td><td>Неделя 3–4</td><td>F-DSK-01..08, NF-08..10</td><td>Десктоп GUI, бандл, cross-platform тесты</td><td class="note-col"><textarea data-key="stage-35-note" placeholder="Даты, риски..."></textarea></td></tr>
+            <tr><td class="status-col"><input type="checkbox" data-key="stage-4"></td><td>Этап 4</td><td>Неделя 4</td><td>NF-01..07</td><td>Docker, CI, Swagger, бенчмарк, Grafana, EN-docs</td><td class="note-col"><textarea data-key="stage-4-note" placeholder="Даты, риски..."></textarea></td></tr>
+            <tr><td class="status-col"><input type="checkbox" data-key="stage-5"></td><td>Этап 5</td><td>Неделя 5</td><td>Финальное тестирование, оформление записки</td><td>Рабочая система, главы 3–4 записки</td><td class="note-col"><textarea data-key="stage-5-note" placeholder="Даты, риски..."></textarea></td></tr>
+        </tbody>
+    </table>
+
+    <!-- РАЗДЕЛ 5 -->
+    <h2>5. СТРУКТУРА ПОЯСНИТЕЛЬНОЙ ЗАПИСКИ</h2>
+    <table class="req-table">
+        <thead><tr><th style="width:50px">✓</th><th>Глава</th><th>Содержание</th><th>Источник данных</th><th>Заметки</th></tr></thead>
+        <tbody>
+            <tr><td class="status-col"><input type="checkbox" data-key="ch-31"></td><td>3.1</td><td>Обоснование выбора автоэнкодера</td><td>Сравнение с IF, OCSVM на собственных данных</td><td class="note-col"><textarea data-key="ch-31-note" placeholder="..."></textarea></td></tr>
+            <tr><td class="status-col"><input type="checkbox" data-key="ch-32"></td><td>3.2</td><td>Архитектура системы</td><td>Диаграмма модулей + описание потоков данных</td><td class="note-col"><textarea data-key="ch-32-note" placeholder="..."></textarea></td></tr>
+            <tr><td class="status-col"><input type="checkbox" data-key="ch-33"></td><td>3.3</td><td>Адаптивное пороговое решение</td><td>Формулы, экспериментальное сравнение методов</td><td class="note-col"><textarea data-key="ch-33-note" placeholder="..."></textarea></td></tr>
+            <tr><td class="status-col"><input type="checkbox" data-key="ch-34"></td><td>3.4</td><td>Интерпретируемость результатов</td><td>Heatmap, counterfactual, примеры</td><td class="note-col"><textarea data-key="ch-34-note" placeholder="..."></textarea></td></tr>
+            <tr><td class="status-col"><input type="checkbox" data-key="ch-35"></td><td>3.5</td><td>Интеграция с инфраструктурой мониторинга</td><td>Схема Prometheus-адаптера, скриншоты живых данных</td><td class="note-col"><textarea data-key="ch-35-note" placeholder="..."></textarea></td></tr>
+            <tr><td class="status-col"><input type="checkbox" data-key="ch-36"></td><td>3.6</td><td>Оценка качества системы</td><td>Таблицы метрик, событийные метрики, бенчмарки</td><td class="note-col"><textarea data-key="ch-36-note" placeholder="..."></textarea></td></tr>
+            <tr><td class="status-col"><input type="checkbox" data-key="ch-37"></td><td>3.7</td><td>Десктопное приложение: обоснование технологии и архитектура GUI</td><td>Сравнение pywebview/PyQt/Electron/Tauri, схема thin-client</td><td class="note-col"><textarea data-key="ch-37-note" placeholder="..."></textarea></td></tr>
+            <tr><td class="status-col"><input type="checkbox" data-key="ch-41"></td><td>4.1</td><td>Руководство по развертыванию</td><td>Docker-compose, CI/CD, Desktop bundle</td><td class="note-col"><textarea data-key="ch-41-note" placeholder="..."></textarea></td></tr>
+            <tr><td class="status-col"><input type="checkbox" data-key="ch-42"></td><td>4.2</td><td>Результаты экспериментов</td><td>MLP vs LSTM, статический vs динамический порог</td><td class="note-col"><textarea data-key="ch-42-note" placeholder="..."></textarea></td></tr>
+            <tr><td class="status-col"><input type="checkbox" data-key="ch-conc"></td><td>Заключ.</td><td>Ограничения и план развития</td><td>Нереализованные пункты ТЗ как future work</td><td class="note-col"><textarea data-key="ch-conc-note" placeholder="..."></textarea></td></tr>
+        </tbody>
+    </table>
+
+    <div style="margin-top:40px; padding:20px; background:#ecf0f1; border-radius:6px; font-size:0.9rem;">
+        <strong>Примечание:</strong> Данное ТЗ является живым документом. При возникновении технических препятствий допускается корректировка требований по согласованию с научным руководителем с обязательной фиксацией изменений в журнале ревизий репозитория. Каждый реализованный пункт должен сопровождаться соответствующей записью в changelog.
+    </div>
+</div>
+
+<script>
+    // ==================== CORE STATE MANAGEMENT ====================
+    
+    function getAllKeys() {
+        const keys = [];
+        document.querySelectorAll('[data-key]').forEach(el => {
+            if (!keys.includes(el.dataset.key)) keys.push(el.dataset.key);
+        });
+        return keys;
+    }
+
+    function loadState() {
+        document.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+            const saved = localStorage.getItem(cb.dataset.key);
+            if (saved === 'true') cb.checked = true;
+        });
+        document.querySelectorAll('textarea').forEach(ta => {
+            const saved = localStorage.getItem(ta.dataset.key);
+            if (saved) ta.value = saved;
+        });
+        updateProgress();
+    }
+
+    function saveState() {
+        document.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+            localStorage.setItem(cb.dataset.key, cb.checked);
+        });
+        document.querySelectorAll('textarea').forEach(ta => {
+            localStorage.setItem(ta.dataset.key, ta.value);
+        });
+        updateProgress();
+    }
+
+    function updateProgress() {
+        const checkboxes = document.querySelectorAll('input[type="checkbox"]');
+        const checked = document.querySelectorAll('input[type="checkbox"]:checked').length;
+        const total = checkboxes.length;
+        const percent = total > 0 ? Math.round((checked / total) * 100) : 0;
+        
+        const fill = document.getElementById('progressFill');
+        fill.style.width = percent + '%';
+        document.getElementById('progressText').textContent = percent + '%';
+        
+        if (percent < 30) fill.style.background = '#e74c3c';
+        else if (percent < 70) fill.style.background = '#f39c12';
+        else fill.style.background = '#27ae60';
+    }
+
+    function resetProgress() {
+        if (confirm('Вы уверены? Все отметки и заметки будут безвозвратно удалены.')) {
+            getAllKeys().forEach(key => localStorage.removeItem(key));
+            document.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
+            document.querySelectorAll('textarea').forEach(ta => ta.value = '');
+            updateProgress();
+            showToast('Все данные очищены');
+        }
+    }
+
+    // ==================== EXPORT / IMPORT ====================
+
+    function exportJSON() {
+        const data = {
+            _meta: {
+                document: "ТЗ_Система_обнаружения_аномалий",
+                exported_at: new Date().toISOString(),
+                version: "2.0"
+            },
+            checkboxes: {},
+            notes: {}
+        };
+
+        document.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+            data.checkboxes[cb.dataset.key] = cb.checked;
+        });
+
+        document.querySelectorAll('textarea').forEach(ta => {
+            if (ta.value.trim()) {
+                data.notes[ta.dataset.key] = ta.value;
+            }
+        });
+
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `TZ_AnomalyDetection_${new Date().toISOString().slice(0,10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+        showToast(`✅ Экспортировано: ${Object.values(data.checkboxes).filter(v=>v).length} выполнено, ${Object.keys(data.notes).length} заметок`);
+    }
+
+    function importJSON(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const data = JSON.parse(e.target.result);
+
+                // Валидация структуры
+                if (!data.checkboxes && !data.notes) {
+                    throw new Error('Неверный формат файла: отсутствуют поля checkboxes/notes');
+                }
+
+                const confirmMsg = `Импортировать данные из файла?\n\n` +
+                    `• Галочек: ${Object.values(data.checkboxes || {}).filter(v=>v).length} из ${Object.keys(data.checkboxes || {}).length}\n` +
+                    `• Заметок: ${Object.keys(data.notes || {}).length}\n\n` +
+                    `⚠️ Существующие данные будут перезаписаны.`;
+                
+                if (!confirm(confirmMsg)) {
+                    event.target.value = '';
+                    return;
+                }
+
+                // Применение чекбоксов
+                if (data.checkboxes) {
+                    Object.entries(data.checkboxes).forEach(([key, value]) => {
+                        const el = document.querySelector(`input[data-key="${key}"]`);
+                        if (el) {
+                            el.checked = !!value;
+                            localStorage.setItem(key, !!value);
+                        }
+                    });
+                }
+
+                // Применение заметок
+                if (data.notes) {
+                    Object.entries(data.notes).forEach(([key, value]) => {
+                        const el = document.querySelector(`textarea[data-key="${key}"]`);
+                        if (el) {
+                            el.value = value;
+                            localStorage.setItem(key, value);
+                        }
+                    });
+                }
+
+                updateProgress();
+                showToast(`✅ Импорт успешен: данные загружены`);
+            } catch (err) {
+                alert('❌ Ошибка импорта: ' + err.message);
+            }
+            // Сброс input чтобы можно было загрузить тот же файл повторно
+            event.target.value = '';
+        };
+        reader.readAsText(file);
+    }
+
+    // ==================== TOAST NOTIFICATION ====================
+
+    function showToast(message) {
+        const toast = document.getElementById('toast');
+        toast.textContent = message;
+        toast.classList.add('visible');
+        setTimeout(() => toast.classList.remove('visible'), 3000);
+    }
+
+    // ==================== EVENT LISTENERS ====================
+
+    document.addEventListener('change', saveState);
+    document.addEventListener('input', saveState);
+
+    // Инициализация
+    loadState();
+</script>
+
+</body>
+</html>
